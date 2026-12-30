@@ -18,6 +18,95 @@ use agy_store::ObserverStore;
 use anyhow::Result;
 use chrono::{Local, Utc};
 
+/// Runs one quota refresh cycle against the live Language Server (preferred)
+/// or the safe `agy -p "/usage"` CLI fallback, also dynamically syncing model
+/// catalog entries and backfilling any remaining `unknown-model-<enum>` turns.
+pub fn poll_quota_once(
+    store: &mut ObserverStore,
+    refresh: bool,
+    all_accounts: bool,
+) -> (Option<String>, Option<String>, String) {
+    let mut empty_groups_notice: Option<String> = None;
+    let fetch_note: Option<String>;
+    let ls_badge: String;
+
+    let endpoints = discover_default_endpoints();
+    if let Some(client) = LsClient::connect_first_alive(&endpoints) {
+        let status = client.get_user_status().ok();
+        let tier_name = status.as_ref().and_then(|s| s.tier_name.as_deref());
+        let tier_mult = status.as_ref().and_then(|s| s.tier_multiplier.as_deref());
+
+        // Dynamically sync model catalog & backfill any remaining `unknown-model-<enum>`.
+        let rpc_models = client
+            .get_available_models(refresh)
+            .or_else(|_| client.get_cascade_model_configs())
+            .unwrap_or_default();
+        if !rpc_models.is_empty() {
+            let mut learned = HashMap::new();
+            for entry in &rpc_models {
+                let _ = store.upsert_model_registry(entry);
+                if let Some(eid) = entry.enum_id {
+                    learned.insert(eid, entry.model_key.clone());
+                }
+            }
+            if !learned.is_empty() && store.backfill_unknown_enums(&learned).unwrap_or(0) > 0 {
+                let _ = store.rebuild_rollups();
+            }
+        }
+
+        match client.retrieve_user_quota_summary("host", tier_name, tier_mult, refresh) {
+            Ok(res) => {
+                if res.is_empty_groups {
+                    empty_groups_notice = Some(res.description.unwrap_or_else(|| {
+                        "No quota groups returned (Workspace/Enterprise/PAYG account).".to_string()
+                    }));
+                } else if !res.snapshots.is_empty() {
+                    let _ = store.insert_quota_snapshots(&res.snapshots);
+                }
+                fetch_note = Some(format!(
+                    "source=ls_rpc {}",
+                    client.endpoint().redacted_label()
+                ));
+                ls_badge = format!("LS {}", client.endpoint().redacted_label());
+            }
+            Err(e) => {
+                fetch_note = Some(format!(
+                    "ls_rpc error: {}",
+                    redact_sensitive(&e.to_string())
+                ));
+                ls_badge = "LS err".to_string();
+            }
+        }
+    } else {
+        // Fallback to safe `agy -p "/usage"` CLI runner.
+        let home = default_home();
+        let profiles = if all_accounts {
+            discover_accounts(&home)
+        } else {
+            discover_accounts(&home).into_iter().take(1).collect()
+        };
+        let mut total_snaps = 0usize;
+        for prof in &profiles {
+            if let Ok(snaps) = run_cli_usage(prof, 40)
+                && !snaps.is_empty()
+                && let Ok(n) = store.insert_quota_snapshots(&snaps)
+            {
+                total_snaps += n;
+            }
+        }
+        if total_snaps > 0 {
+            fetch_note = Some(format!("source=cli_usage ({total_snaps} buckets)"));
+            ls_badge = "CLI".to_string();
+        } else {
+            fetch_note =
+                Some("source=offline (LS unavailable and agy CLI returned no buckets)".to_string());
+            ls_badge = "offline".to_string();
+        }
+    }
+
+    (fetch_note, empty_groups_notice, ls_badge)
+}
+
 pub fn run_quota_cmd(
     store: &mut ObserverStore,
     refresh: bool,
@@ -25,79 +114,12 @@ pub fn run_quota_cmd(
     all_accounts: bool,
     as_json: bool,
 ) -> Result<()> {
-    let mut empty_groups_notice: Option<String> = None;
-    let mut fetch_note: Option<String> = None;
-
-    if !offline {
-        let endpoints = discover_default_endpoints();
-        if let Some(client) = LsClient::connect_first_alive(&endpoints) {
-            let status = client.get_user_status().ok();
-            let tier_name = status.as_ref().and_then(|s| s.tier_name.as_deref());
-            let tier_mult = status.as_ref().and_then(|s| s.tier_multiplier.as_deref());
-
-            // Dynamically sync model catalog & backfill any remaining `unknown-model-<enum>`.
-            let rpc_models = client
-                .get_available_models(refresh)
-                .or_else(|_| client.get_cascade_model_configs())
-                .unwrap_or_default();
-            if !rpc_models.is_empty() {
-                let mut learned = HashMap::new();
-                for entry in &rpc_models {
-                    let _ = store.upsert_model_registry(entry);
-                    if let Some(eid) = entry.enum_id {
-                        learned.insert(eid, entry.model_key.clone());
-                    }
-                }
-                if !learned.is_empty() && store.backfill_unknown_enums(&learned)? > 0 {
-                    store.rebuild_rollups()?;
-                }
-            }
-
-            match client.retrieve_user_quota_summary("host", tier_name, tier_mult, refresh) {
-                Ok(res) => {
-                    if res.is_empty_groups {
-                        empty_groups_notice = Some(res.description.unwrap_or_else(|| {
-                            "No quota groups returned (Workspace/Enterprise/PAYG account)."
-                                .to_string()
-                        }));
-                    } else if !res.snapshots.is_empty() {
-                        store.insert_quota_snapshots(&res.snapshots)?;
-                    }
-                    fetch_note = Some(format!(
-                        "source=ls_rpc {}",
-                        client.endpoint().redacted_label()
-                    ));
-                }
-                Err(e) => {
-                    fetch_note = Some(format!(
-                        "ls_rpc error: {}",
-                        redact_sensitive(&e.to_string())
-                    ));
-                }
-            }
-        } else {
-            // Fallback to safe `agy -p "/usage"` CLI runner.
-            let home = default_home();
-            let profiles = if all_accounts {
-                discover_accounts(&home)
-            } else {
-                discover_accounts(&home).into_iter().take(1).collect()
-            };
-            let mut total_snaps = 0usize;
-            for prof in &profiles {
-                if let Ok(snaps) = run_cli_usage(prof, 40)
-                    && !snaps.is_empty()
-                {
-                    total_snaps += store.insert_quota_snapshots(&snaps)?;
-                }
-            }
-            fetch_note = Some(if total_snaps > 0 {
-                format!("source=cli_usage ({total_snaps} buckets)")
-            } else {
-                "source=offline (LS unavailable and agy CLI returned no buckets)".to_string()
-            });
-        }
-    }
+    let (fetch_note, empty_groups_notice) = if !offline {
+        let (note, notice, _badge) = poll_quota_once(store, refresh, all_accounts);
+        (note, notice)
+    } else {
+        (None, None)
+    };
 
     let now_ms = Utc::now().timestamp_millis();
     let since_8d = now_ms - 8 * 24 * 3_600_000;
@@ -470,7 +492,7 @@ fn read_stdin_timeout(timeout_ms: u64) -> Option<String> {
     rx.recv_timeout(Duration::from_millis(timeout_ms)).ok()
 }
 
-fn format_countdown(ms: i64) -> String {
+pub(crate) fn format_countdown(ms: i64) -> String {
     if ms <= 0 {
         return "now".to_string();
     }
