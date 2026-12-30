@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest a new analytics view, integration, or improvement
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+      description: What are you trying to do or understand about your Antigravity usage?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the feature or change you'd like to see.
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Relevant surface
+      multiple: true
+      options:
+        - CLI / Exports
+        - TUI
+        - Offline HTML
+        - Antigravity Plugin (Sidecar / MCP App)
+        - Quota / Forecasting / Multi-account
+        - GPUI Desktop App
+        - Collector / Parser / Store
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
