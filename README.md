@@ -1,81 +1,106 @@
+<div align="center">
+
+<img src="plugin/assets/logo.svg" alt="AGY Observer logo" width="64" height="64" />
+
 # AGY Observer
 
-An **Antigravity plugin** for local-first, read-only token usage, heatmaps, session & context analytics, live quota forecasting, and one-command SHA-256 verified updates. Built in pure Rust (`Edition 2024`, `#![forbid(unsafe_code)]`).
+**Local-first token usage, heatmaps, session & context analytics, live quota forecasting, and one-command updates for Google Antigravity.**
 
-> **Status:** The **Antigravity Plugin** (`install-plugin`), its **live dashboard & MCP App**, and **self-update** (`agy-observer update`) are **ready to install and use**. Other surfaces (standalone TUI, GPUI desktop app, offline HTML export, statusline/hook/timer) are currently in the **building & testing phase**.
+[![CI](https://github.com/Vishal-770/agy-observer/actions/workflows/ci.yml/badge.svg)](https://github.com/Vishal-770/agy-observer/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Vishal-770/agy-observer?style=flat)](https://github.com/Vishal-770/agy-observer/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-edition%202024-orange.svg)](Cargo.toml)
 
-All data stays local in one normalized SQLite database (`~/.gemini/config/plugin_data/agy-observer/observer.db`) — zero double-counting, zero hardcoded fallback models, and zero credential logging.
+[Install](#install) · [Updating](#updating) · [What's Inside](#whats-ready) · [In Development](#in-development) · [Guarantees](#guarantees)
 
-![AGY Observer UI](docs/assets/observer-ui.png)
+</div>
+
+> **Current Status:** **AGY Observer** is released and ready to install as an **Antigravity Plugin** with built-in SHA-256 verified **self-update** (`agy-observer update`). Other surfaces (standalone TUI, GPUI desktop app, offline HTML export, statusline/hook/timer) are currently in the **building & testing phase**.
+
+<p align="center">
+  <img src="docs/assets/observer-ui.png" alt="AGY Observer plugin dashboard preview" width="880" />
+</p>
 
 ---
 
-## What's Ready vs. In Development
+## What's Ready
 
-| Feature / Surface | Command | Status |
-| --- | --- | --- |
-| **Antigravity Plugin** | `agy-observer install-plugin` | **Ready** — Sidecar (`AUX_PANE`) + MCP App (`ui://observer/app.html`) + multi-tab dashboard |
-| **Self-Update** | `agy-observer update` | **Ready** — SHA-256 verified upgrade for both binary and plugin bundle |
-| **Plugin Diagnostics & Context** | `agy-observer doctor` / `context` / `quota` | **Ready** — Sync health, live context split, quota & burn-rate forecast |
-| **Interactive TUI** | `agy-observer tui` | *In building / testing* |
+| Feature | Command | Status |
+| :--- | :--- | :--- |
+| **Antigravity Plugin** | `agy-observer install-plugin` | **Ready** — Live sidecar (`AUX_PANE`), MCP App (`ui://observer/app.html`), and multi-tab dashboard |
+| **Self-Update** | `agy-observer update` | **Ready** — Downloads latest release, verifies SHA-256, updates binary + plugin atomically |
+| **Diagnostics & Live Context** | `agy-observer doctor` / `context` / `quota` | **Ready** — Sync health, live context split, quota & burn-rate forecast |
+| **Standalone TUI** | `agy-observer tui` | *In building / testing* |
 | **GPUI Desktop App** | `agy-observer-desktop` | *In building / testing* |
 | **Offline HTML & Exports** | `agy-observer html` / `export` | *In building / testing* |
 | **CLI Integrations** | `statusline` / `hook` / `timer` | *In building / testing* |
 
+### Dashboard Tabs (Plugin UI)
+- **Overview** — KPI summary bar, live quota pools & burn-rate forecast, context window split & growth chart, yearly token heatmap, 7×24 hourly rhythm, and top models.
+- **Skills & Plugins** — Installed `SKILL.md` scan with per-turn & cumulative estimates, category filters, and per-plugin rollups.
+- **Tools & MCP** — Grouped MCP servers, exact observed tool schema token counts, and system prompt section breakdown.
+- **Sessions** — Full searchable session list with sorting (`Tokens`, `Recent`, `Turns`, `Cache hit %`), pagination, and a **dedicated page per session** (`#/session/<id>`) with step charts, per-model breakdown, plugins/MCP/skills/tools distribution, and paginated step logs.
+- **Models & Tips** — Per-model efficiency table and dismissible optimization tips.
+
 ---
 
-## 1. Install the Plugin
+## Install
 
-### Step 1 — Download `agy-observer`
-Download the latest release binary for your OS from [GitHub Releases](https://github.com/Vishal-770/agy-observer/releases):
+### 1. Download `agy-observer`
 
-- **Linux (`x86_64`):** `agy-observer-linux-x86_64`
-- **macOS (`arm64`):** `agy-observer-macos-arm64`
-- **Windows (`x86_64`):** `agy-observer-windows-x86_64.exe`
+Grab the prebuilt binary for your OS from [GitHub Releases](https://github.com/Vishal-770/agy-observer/releases):
 
-**Linux / macOS:**
+| Platform | Asset |
+| :--- | :--- |
+| **Linux** (`x86_64`) | `agy-observer-linux-x86_64` |
+| **macOS** (`arm64`) | `agy-observer-macos-arm64` |
+| **Windows** (`x86_64`) | `agy-observer-windows-x86_64.exe` |
+
+**Linux / macOS**
 ```bash
 chmod +x agy-observer-linux-x86_64
 mv agy-observer-linux-x86_64 ~/.local/bin/agy-observer
 agy-observer doctor
 ```
 
-**Windows (PowerShell):**
-Move `agy-observer-windows-x86_64.exe` into a directory on your `PATH` (renamed to `agy-observer.exe`) and run:
+**Windows (PowerShell)**
+Rename `agy-observer-windows-x86_64.exe` to `agy-observer.exe`, place it in a folder on your `PATH`, and run:
 ```powershell
 agy-observer doctor
 ```
 
-**Verify SHA-256 checksum (optional):**
+*(Optional)* Verify checksums before running:
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-### Step 2 — Install & enable in Antigravity
+### 2. Install & Enable the Antigravity Plugin
+
 ```bash
 agy-observer install-plugin
 ```
 
-This atomically installs the bundle into `~/.gemini/config/plugins/agy-observer/`:
+This atomically installs the bundle into `~/.gemini/config/plugins/agy-observer/` with resolved absolute binary paths:
 - `plugin.json`
-- `mcp_config.json` (with resolved absolute binary path)
-- `sidecars/observer/sidecar.json` (with resolved absolute binary path)
+- `mcp_config.json`
+- `sidecars/observer/sidecar.json`
 - `assets/logo.svg`
 - `bin/agy-observer`
 
-Open Antigravity's **Plugins / Customizations** page and enable **AGY Observer** (restart Antigravity if it does not show up immediately).
+Open **Plugins / Customizations** in Antigravity and enable **AGY Observer** (restart Antigravity if it does not appear immediately).
 
-- **Antigravity Desktop:** Runs both the `AUX_PANE` sidecar (live `stepDelta` updates) and the MCP App.
-- **Antigravity IDE:** Automatically uses the SEP-1865 MCP App (`ui://observer/app.html`).
-- **Dashboard tabs:** Overview, Skills & Plugins, Tools & MCP, Sessions (with dedicated per-session detail pages at `#/session/<id>`), and Models & Tips.
-- **MCP tools:** `open_observer`, `get_quota_status`, `get_session_telemetry`, `get_usage_report`.
+- **Antigravity Desktop:** Uses the `AUX_PANE` sidecar with live `stepDelta` updates + MCP App.
+- **Antigravity IDE:** Uses the SEP-1865 MCP App (`ui://observer/app.html`).
+- **MCP tools exposed:** `open_observer`, `get_quota_status`, `get_session_telemetry`, `get_usage_report`.
 
-**Uninstall plugin** (keeps `config.json` and `observer.db` safe):
+**Uninstall** *(preserves `config.json` and `observer.db`)*:
 ```bash
 agy-observer install-plugin --uninstall
 ```
 
-### Build from Source (optional, Rust stable)
+<details>
+<summary><b>Build from source (optional, Rust stable)</b></summary>
+
 ```bash
 git clone https://github.com/Vishal-770/agy-observer.git
 cd agy-observer
@@ -84,85 +109,80 @@ cp target/release/agy-observer ~/.local/bin/agy-observer
 agy-observer install-plugin
 ```
 
+</details>
+
 ---
 
-## 2. Updating (`agy-observer update`)
+## Updating
 
-Updating is a core built-in feature. Pull the latest GitHub Release in one command — verifies SHA-256 against `SHA256SUMS.txt` before replacing the binary, and refreshes the installed plugin bundle with the new release's manifests:
+Updating is a core built-in feature. Keep both the binary and installed plugin bundle current in one command:
 
 ```bash
 agy-observer update               # Download, verify SHA-256, update binary + plugin
-agy-observer update --check       # Check only without installing
-agy-observer update --skip-plugin # Update binary only
+agy-observer update --check       # Check for a newer release without installing
+agy-observer update --skip-plugin # Update the binary only
 ```
 
-Your existing `observer.db` and `config.json` are never touched. Restart or reload Antigravity after updating so the plugin sidecar loads the new binary.
+- Verifies the downloaded artifact against `SHA256SUMS.txt` before replacing anything.
+- Never touches `~/.gemini/config/plugin_data/agy-observer/observer.db` or `config.json`.
+- Restart or reload Antigravity after updating so the sidecar launches the new binary.
 
 ---
 
-## 3. Experimental / In Building Phase
+## In Development
 
-> These surfaces exist in the repository for early development and testing. They are **not yet recommended as primary installs**.
+> The surfaces below exist in the repository for active development and testing. They are **not yet recommended as primary installs**.
 
-### Interactive TUI (building / testing)
+<details>
+<summary><b>View experimental commands (TUI, GPUI desktop app, CLI exports, hooks)</b></summary>
+
+### Interactive TUI
 ```bash
-agy-observer tui                    # 5-tab interactive dashboard
+agy-observer tui                    # 5-tab terminal dashboard
 agy-observer tui --once             # Render one frame and exit
-agy-observer tui --mono             # Plain ASCII, zero ANSI colors
+agy-observer tui --mono             # Plain ASCII, no ANSI colors
 agy-observer tui --refresh-secs 30  # Custom refresh interval
 ```
 
-### Native GPUI Desktop App (building / testing, Wayland / Linux)
-`crates/agy-desktop` is excluded from the default workspace so `agy-observer` stays small with zero GPU dependencies.
-
+### Native GPUI Desktop App (Wayland / Linux)
+Excluded from the default workspace so `agy-observer` stays lightweight with zero GPU dependencies.
 ```bash
-# Fedora system packages:
+# Fedora packages:
 # sudo dnf install wayland-devel libxkbcommon-devel fontconfig-devel freetype-devel
 
 cargo build --manifest-path crates/agy-desktop/Cargo.toml --release
 ./crates/agy-desktop/target/release/agy-observer-desktop
 ```
 
-### Additional CLI, Export & Hook Commands (building / testing)
+### Extra CLI, Export & Hook Commands
 ```bash
-agy-observer doctor                         # Roots, DB stats, sync timing, LS RPC status
-agy-observer context [id]                   # Live context breakdown (skills, plugins, MCP, tools)
-agy-observer quota --refresh                # Live LS Connect-RPC (fallback: `agy -p /usage`)
 agy-observer heatmap -w 26                  # GitHub-style calendar heatmap (4..=52 weeks)
 agy-observer models                         # Per-model token & cache-hit breakdown
 agy-observer sessions --limit 20            # Top sessions by total tokens
 agy-observer html --out report.html -w 52   # Single-file offline HTML dashboard
 agy-observer export --target overview --format json
-agy-observer statusline                     # One-line formatter
+agy-observer statusline                     # One-line status formatter
 agy-observer timer install --interval 5     # systemd --user (Linux) or launchd (macOS)
 ```
 
-*(To iterate on `web/observer.html` without rebuilding, set `AGY_OBSERVER_APP_HTML=/path/to/web/observer.html`.)*
+*To iterate on `web/observer.html` without rebuilding, set `AGY_OBSERVER_APP_HTML=/path/to/web/observer.html`.*
+
+</details>
 
 ---
 
-## Core Guarantees
+## Guarantees
 
-- **Read-only on `~/.gemini/`:** Opens source SQLite DBs in `?mode=ro` URI mode (WAL-safe). Excludes `antigravity-backup/` by default.
-- **No double-counting:** Deduplicates globally by `conversation_id` across Desktop, IDE, and CLI (`.db > transcript.jsonl > .pb`).
-- **Accurate token accounting:** Uses verified `UsageMetadata` fields (`f9` thinking, `f10` candidate, `f3 == f9 + f10`). Missing fields stay `NULL`/`unknown`.
-- **Zero hardcoding & theme-synced:** No fallback model names or fake `$0` prices. Web UI binds to host `--color-*` CSS variables with neutral `Canvas`/`CanvasText` fallbacks.
+- **Strictly read-only on `~/.gemini/`:** Opens source SQLite databases with `?mode=ro` URI mode (WAL-safe). Excludes `antigravity-backup/` by default.
+- **Zero double-counting:** Deduplicates globally by `conversation_id` across Desktop, IDE, and CLI (`.db > transcript.jsonl > .pb`).
+- **Accurate token accounting:** Uses verified `UsageMetadata` fields (`f9` thinking, `f10` candidate, `f3 == f9 + f10`). Missing fields remain `NULL`/`unknown`.
+- **Zero hardcoding & theme-synced:** No fallback model names or fake `$0` prices. Web UI binds directly to host `--color-*` CSS tokens with neutral `Canvas`/`CanvasText` fallbacks.
 - **Memory & secret safety:** `#![forbid(unsafe_code)]` workspace-wide. Redacts CSRF/OAuth tokens, API keys, and home paths.
 
 ---
 
-## Releases, Architecture & CI
+## Architecture & Contributing
 
-### Cutting a Release
-The workflow at [`.github/workflows/release.yml`](.github/workflows/release.yml) builds Linux (`x86_64`), macOS (`arm64`), and Windows (`x86_64`) binaries, generates `SHA256SUMS.txt`, and publishes a GitHub Release on any `v*` tag:
-
-```bash
-git checkout main && git pull --ff-only
-git tag -a v0.2.0 -m "Release v0.2.0"
-git push origin v0.2.0
-```
-
-### Repository Layout
 ```text
 crates/
 ├── agy-core/       # Domain types, model normalizer, pricing, redactor, atomic I/O
@@ -187,7 +207,16 @@ cargo clippy --workspace --all-targets --locked -- -D warnings && \
 cargo test --workspace --locked
 ```
 
-See [`docs/README.md`](docs/README.md) for the full design documentation.
+### Cutting a Release
+[`.github/workflows/release.yml`](.github/workflows/release.yml) builds Linux (`x86_64`), macOS (`arm64`), and Windows (`x86_64`) binaries, generates `SHA256SUMS.txt`, and publishes a GitHub Release on any `v*` tag:
+
+```bash
+git checkout main && git pull --ff-only
+git tag -a v0.2.0 -m "Release v0.2.0"
+git push origin v0.2.0
+```
+
+See [docs/README.md](docs/README.md) for design specs and [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
 
 ## License
 
