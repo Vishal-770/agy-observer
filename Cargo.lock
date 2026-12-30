@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "agy-analytics"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "agy-core",
  "agy-store",
@@ -17,7 +17,7 @@ dependencies = [
 
 [[package]]
 name = "agy-cli"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "agy-analytics",
  "agy-collect",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "agy-collect"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "agy-core",
  "agy-proto",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "agy-core"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "serde",
@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "agy-mcp"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "agy-analytics",
  "agy-core",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "agy-proto"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "percent-encoding",
  "thiserror",
@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "agy-rpc"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "agy-core",
  "anyhow",
@@ -99,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "agy-sidecar"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "agy-analytics",
  "agy-collect",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "agy-store"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "agy-core",
  "anyhow",
