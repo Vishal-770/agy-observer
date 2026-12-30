@@ -1167,9 +1167,119 @@ th.sortable:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Skeleton loaders — exact layout geometry, theme-synced subtle pulse */
+@keyframes skel-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+.skel {
+  background: var(--cell-off);
+  border-radius: 4px;
+  animation: skel-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel { animation: none; opacity: 0.65; }
+}
+
+.skel-view {
+  display: none;
+  flex-direction: column;
+  gap: 36px;
+}
+
+body.is-loading .view-panel > :not(.skel-view),
+#panel-session-detail.is-loading > :not(.back-bar):not(.skel-view) {
+  display: none !important;
+}
+
+body.is-loading .view-panel > .skel-view,
+#panel-session-detail.is-loading > .skel-view {
+  display: flex;
+}
+
+.skel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.skel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.skel-line { height: 12px; border-radius: 4px; }
+.skel-title { height: 15px; width: 140px; border-radius: 4px; }
+.skel-meta { height: 12px; width: 84px; border-radius: 4px; }
+
+.skel-stat-bar {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 0;
+  gap: 0;
+}
+
+.skel-stat-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.skel-stat-cell + .skel-stat-cell {
+  border-left: 1px solid var(--line-soft);
+}
+
+.skel-bar { height: 10px; border-radius: 999px; width: 100%; }
+.skel-chart { height: 120px; border-radius: 8px; width: 100%; }
+.skel-hm { height: 118px; border-radius: 6px; width: 100%; }
+.skel-hour { height: 124px; border-radius: 6px; width: 430px; max-width: 100%; }
+
+.skel-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.skel-hbars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skel-hbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 760px) {
+  .skel-stat-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .skel-stat-cell + .skel-stat-cell { border-left: none; }
+}
+@media (max-width: 480px) {
+  .skel-stat-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 </style>
 </head>
-<body>
+<body class="is-loading">
 <div class="wrap">
   <header>
     <div class="title-group">
@@ -2563,6 +2673,11 @@ th.sortable:hover {
 
   function renderAll(snap) {
     if (!snap) return;
+    document.body.classList.remove('is-loading');
+    const detailPanel = el('panel-session-detail');
+    if (detailPanel && snap.activeSessionSummary && snap.activeSessionSummary.conversation_id === state.conversationId) {
+      detailPanel.classList.remove('is-loading');
+    }
     state.latestSnapshot = snap;
     applyStepsUpdate(snap);
     renderKpis(snap.kpi);
@@ -2637,6 +2752,7 @@ th.sortable:hover {
       setStatus('live', 'ok');
       scheduleNextPoll(Boolean(snap && snap.active));
     } catch (err) {
+      document.body.classList.remove('is-loading');
       setStatus('error', 'err');
       scheduleNextPoll(false);
     } finally {
@@ -2740,6 +2856,8 @@ th.sortable:hover {
       el('steps-order-pills').querySelectorAll('.pill-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.order === 'desc');
       });
+      const dp = el('panel-session-detail');
+      if (dp) dp.classList.add('is-loading');
     }
     showView('session-detail', true);
     if (state.latestSnapshot) renderSessionDetail(state.latestSnapshot);
@@ -2910,6 +3028,64 @@ th.sortable:hover {
     if (searchTimer) clearTimeout(searchTimer);
     searchTimer = setTimeout(() => refreshNow(false), 220);
   };
+
+  // Mount clean layout-matched skeleton loaders into every page
+  function mountSkeletons() {
+    const statBar = (n) => '<div class="skel-stat-bar">' +
+      Array.from({ length: n }, () => '<div class="skel-stat-cell"><div class="skel skel-line" style="width:52px;height:18px"></div><div class="skel skel-line" style="width:68px;height:10px"></div></div>').join('') +
+      '</div>';
+    const secHead = () => '<div class="skel-head"><div class="skel skel-title"></div><div class="skel skel-meta"></div></div>';
+    const rows = (n, cols) => Array.from({ length: n }, (_, i) => {
+      const w0 = 28 + ((i * 13) % 24);
+      return '<div class="skel-row">' +
+        '<div class="skel skel-line" style="width:' + w0 + '%"></div>' +
+        Array.from({ length: cols - 1 }, () => '<div class="skel skel-line" style="width:56px"></div>').join('') +
+        '</div>';
+    }).join('');
+    const hbars = (n) => '<div class="skel-hbars">' + Array.from({ length: n }, (_, i) => {
+      const bw = Math.max(18, 92 - i * 14);
+      return '<div class="skel-hbar"><div class="skel skel-line" style="width:128px;flex-shrink:0"></div><div class="skel skel-bar" style="width:' + bw + '%;height:8px"></div><div class="skel skel-line" style="width:64px;flex-shrink:0"></div></div>';
+    }).join('') + '</div>';
+    const legend = (n) => '<div class="ctx-legend">' + Array.from({ length: n }, (_, i) => {
+      return '<div class="ctx-leg-item"><div class="skel" style="width:8px;height:8px;border-radius:2px"></div><div class="skel skel-line" style="width:' + (120 + (i % 3) * 34) + 'px"></div></div>';
+    }).join('') + '</div>';
+
+    const specs = {
+      'panel-overview': statBar(6) +
+        '<div class="skel-section">' + secHead() + rows(2, 3) + '</div>' +
+        '<div class="skel-section">' + secHead() + '<div class="skel skel-bar"></div>' + legend(6) + '<div class="skel skel-chart"></div></div>' +
+        '<div class="skel-section">' + secHead() + '<div class="skel skel-hm"></div></div>' +
+        '<div class="skel-section">' + secHead() + '<div class="skel skel-hour"></div></div>' +
+        '<div class="skel-section">' + secHead() + hbars(5) + '</div>',
+      'panel-skills': statBar(5) +
+        '<div class="skel-section">' + secHead() + hbars(6) + rows(6, 4) + '</div>' +
+        '<div class="skel-section">' + secHead() + rows(4, 4) + '</div>',
+      'panel-tools': statBar(4) +
+        '<div class="skel-section">' + secHead() + rows(4, 3) + '</div>' +
+        '<div class="skel-section">' + secHead() + hbars(6) + rows(5, 2) + '</div>',
+      'panel-sessions': '<div class="skel-section">' + secHead() + rows(10, 5) + '</div>',
+      'panel-session-detail': '<div class="skel-section">' +
+          '<div style="display:flex;flex-direction:column;gap:8px"><div class="skel skel-line" style="width:260px;height:20px"></div><div class="skel skel-line" style="width:220px;height:12px"></div></div>' +
+          statBar(6) + '<div class="skel skel-bar"></div>' + legend(4) +
+        '</div>' +
+        '<div class="skel-section">' + secHead() + '<div class="skel skel-chart"></div></div>' +
+        '<div class="skel-section">' + secHead() + '<div class="skel skel-bar"></div>' + legend(6) + '</div>' +
+        '<div class="skel-section">' + secHead() + rows(6, 4) + '</div>',
+      'panel-models': '<div class="skel-section">' + secHead() + hbars(6) + rows(6, 4) + '</div>' +
+        '<div class="skel-section">' + secHead() + rows(2, 2) + '</div>',
+    };
+
+    Object.entries(specs).forEach(([panelId, html]) => {
+      const panel = el(panelId);
+      if (!panel) return;
+      const div = document.createElement('div');
+      div.className = 'skel-view';
+      div.setAttribute('aria-hidden', 'true');
+      div.innerHTML = html;
+      panel.appendChild(div);
+    });
+  }
+  mountSkeletons();
 
   if (sidecarCfg) {
     setStatus('sidecar', 'info');
