@@ -7,6 +7,8 @@ members = [
     "crates/agy-collect",
     "crates/agy-analytics",
     "crates/agy-rpc",
+    "crates/agy-sidecar",
+    "crates/agy-mcp",
     "crates/agy-cli",
 ]
 
@@ -25,6 +27,8 @@ agy-store = { path = "crates/agy-store" }
 agy-collect = { path = "crates/agy-collect" }
 agy-analytics = { path = "crates/agy-analytics" }
 agy-rpc = { path = "crates/agy-rpc" }
+agy-sidecar = { path = "crates/agy-sidecar" }
+agy-mcp = { path = "crates/agy-mcp" }
 
 anyhow = "1"
 chrono = { version = "0.4", features = ["serde"] }

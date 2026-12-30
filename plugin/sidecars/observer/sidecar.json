@@ -1,0 +1,21 @@
+{
+  "command": "../../bin/agy-observer",
+  "args": ["serve", "--sidecar"],
+  "env": {
+    "AGY_OBSERVER_SIDECAR": "1"
+  },
+  "restart_policy": "always",
+  "display_name": "AGY Observer",
+  "description": "Local-first token usage, heatmap, and quota analytics for Google Antigravity.",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "AGY Observer",
+    "views": [
+      {
+        "title": "AGY Observer",
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE"
+      }
+    ]
+  }
+}
