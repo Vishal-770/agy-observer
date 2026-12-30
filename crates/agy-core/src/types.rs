@@ -246,6 +246,21 @@ pub struct CheckpointRecord {
     pub status: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct QuotaSnapshotRecord {
+    pub account_label: String,
+    pub timestamp_ms: i64,
+    pub group_name: String,
+    pub bucket_id: String,
+    pub window_label: String,
+    pub remaining_fraction: Option<f64>,
+    pub reset_time_ms: Option<i64>,
+    pub disabled: bool,
+    pub tier_name: Option<String>,
+    pub tier_multiplier: Option<String>,
+    pub source_kind: SourceKind,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UsageTotals {
     pub new_input_tokens: u64,

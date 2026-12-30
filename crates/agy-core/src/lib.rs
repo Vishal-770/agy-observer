@@ -13,6 +13,6 @@ pub use pricing::{ModelPricing, PricingCatalog, PricingPhase, ResolvedPricing};
 pub use redact::redact_sensitive;
 pub use types::{
     BillingChannel, CheckpointRecord, ClientType, MeasurementKind, ModelRegistryEntry,
-    PARSER_VERSION, SessionRecord, SourceKind, SourceRecord, ToolCallRecord, TurnRecord,
-    UsageTotals,
+    PARSER_VERSION, QuotaSnapshotRecord, SessionRecord, SourceKind, SourceRecord, ToolCallRecord,
+    TurnRecord, UsageTotals,
 };

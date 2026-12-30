@@ -15,6 +15,7 @@ workspace = true
 agy-analytics.workspace = true
 agy-collect.workspace = true
 agy-core.workspace = true
+agy-rpc.workspace = true
 agy-store.workspace = true
 anyhow.workspace = true
 chrono.workspace = true

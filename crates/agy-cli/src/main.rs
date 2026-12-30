@@ -1,3 +1,5 @@
+mod quota_cmds;
+
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
@@ -121,8 +123,32 @@ enum Command {
         #[arg(short = 'w', long, default_value_t = 52)]
         weeks: usize,
     },
-    /// Diagnostics: roots, DB health, sync timing, and dynamic model coverage.
+    /// Diagnostics: roots, DB health, sync timing, LS status, and dynamic model coverage.
     Doctor,
+    /// Live 5h/weekly quota pools, burn-rate forecast, and Best Account ranking.
+    Quota {
+        /// Force fresh quota fetch from Language Server / agy CLI.
+        #[arg(long)]
+        refresh: bool,
+        /// Show cached SQLite quota snapshots only (no network/subprocess).
+        #[arg(long)]
+        offline: bool,
+        /// Also poll isolated multi-account profiles (`~/.gemini-pro*`, `~/.agy-profile*`).
+        #[arg(long)]
+        all_accounts: bool,
+    },
+    /// Compact one-line statusline formatter for `agy` CLI / tmux (always exits 0).
+    Statusline,
+    /// Opt-in PreInvocation hook handling `#usage`, `#quota`, `#models`, `#heatmap` (0 LLM tokens).
+    Hook,
+    /// Install, inspect, or remove periodic background quota sampler timer.
+    Timer {
+        /// Action: install, status, or uninstall.
+        action: String,
+        /// Sampling interval in minutes (divisor of 60).
+        #[arg(long, default_value_t = 5)]
+        interval: u32,
+    },
 }
 
 #[derive(Copy, Clone, ValueEnum)]
@@ -529,7 +555,32 @@ fn main() -> Result<()> {
                 println!(
                     "  Models: registry_entries={reg_count} unknown_enums={unknown_enums} ({unknown_turns} turns)"
                 );
+                let eps = agy_rpc::discover_default_endpoints();
+                if let Some(client) = agy_rpc::LsClient::connect_first_alive(&eps) {
+                    println!("  LS RPC: connected {}", client.endpoint().redacted_label());
+                } else {
+                    println!(
+                        "  LS RPC: offline ({} candidate descriptors checked)",
+                        eps.len()
+                    );
+                }
             }
+        }
+        Command::Quota {
+            refresh,
+            offline,
+            all_accounts,
+        } => {
+            quota_cmds::run_quota_cmd(&mut store, refresh, offline, all_accounts, cli.json)?;
+        }
+        Command::Statusline => {
+            quota_cmds::run_statusline_cmd(&store);
+        }
+        Command::Hook => {
+            quota_cmds::run_hook_cmd(&mut store)?;
+        }
+        Command::Timer { action, interval } => {
+            quota_cmds::run_timer_cmd(&action, interval)?;
         }
     }
 

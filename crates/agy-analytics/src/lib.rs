@@ -1,5 +1,6 @@
 pub mod export;
 pub mod filter;
+pub mod forecast;
 pub mod heatmap;
 pub mod html;
 pub mod kpi;
@@ -9,6 +10,12 @@ pub mod tps;
 
 pub use export::{ExportFormat, export_daily, export_models, export_overview, export_sessions};
 pub use filter::{QueryFilter, parse_local_date_end_ms, parse_local_date_start_ms};
+pub use forecast::{
+    BucketForecast, CycleCurve, CyclePoint, EarlyResetEvent, ForecastStatus, bucket_family,
+    compute_all_forecasts, compute_bucket_forecast, compute_cycle_overlay,
+    detect_early_reset_waves, detect_window_boundaries, format_bucket_label, lookback_ms,
+    render_quota_bar, smooth_window_holds, window_length_ms,
+};
 pub use heatmap::{
     CalendarCell, CalendarHeatmap, ColorMode, HeatmapMetric, HourOfDayHeatmap, QuantizeMode,
     compute_calendar_heatmap, compute_hour_of_day_heatmap, render_calendar_terminal,
