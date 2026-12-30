@@ -27,7 +27,7 @@ use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
-    Block, Borders, Cell, Clear, Paragraph, Row, Table, TableState, Tabs, Wrap,
+    Block, BorderType, Borders, Cell, Clear, Padding, Paragraph, Row, Table, TableState, Tabs, Wrap,
 };
 use ratatui::{Frame, Terminal};
 
@@ -183,14 +183,13 @@ impl TuiPalette {
         if self.mono {
             return Style::default();
         }
+        // Single calm hue (GitHub-style 4-step green ramp on neutral empty tile).
         match level {
-            0 => Style::default().fg(Color::DarkGray),
-            1 => Style::default().fg(Color::Green),
-            2 => Style::default().fg(Color::LightGreen),
-            3 => Style::default().fg(Color::Yellow),
-            _ => Style::default()
-                .fg(Color::Cyan)
-                .add_modifier(Modifier::BOLD),
+            0 => Style::default().fg(Color::Indexed(238)),
+            1 => Style::default().fg(Color::Indexed(22)),
+            2 => Style::default().fg(Color::Indexed(28)),
+            3 => Style::default().fg(Color::Indexed(35)),
+            _ => Style::default().fg(Color::Indexed(41)),
         }
     }
 
@@ -204,14 +203,18 @@ impl TuiPalette {
                 _ => "#",
             }
         } else {
-            match level {
-                0 => "·",
-                1 => "░",
-                2 => "▒",
-                3 => "▓",
-                _ => "█",
-            }
+            // Crisp centered square cell: even padding on all 4 sides, never fuses vertically.
+            "■"
         }
+    }
+
+    pub fn panel<'a>(self, title: impl Into<String>) -> Block<'a> {
+        Block::default()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .padding(Padding::horizontal(1))
+            .title(title.into())
+            .border_style(Style::default().fg(self.muted()))
     }
 
     pub fn status_style(self, status: ForecastStatus) -> Style {
@@ -834,16 +837,17 @@ fn draw_header(frame: &mut Frame, app: &AppState, area: Rect) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
                 .title(" AGY Observer ")
                 .border_style(Style::default().fg(p.muted())),
         )
-        .style(Style::default().fg(p.fg()))
+        .style(Style::default().fg(p.muted()))
         .highlight_style(
             Style::default()
-                .fg(p.accent())
-                .add_modifier(Modifier::BOLD | Modifier::REVERSED),
+                .fg(p.fg())
+                .add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
         )
-        .divider("│");
+        .divider("·");
     frame.render_widget(tabs, cols[0]);
 
     let meta = Paragraph::new(Line::from(Span::styled(
@@ -853,6 +857,7 @@ fn draw_header(frame: &mut Frame, app: &AppState, area: Rect) {
     .block(
         Block::default()
             .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
             .border_style(Style::default().fg(p.muted())),
     );
     frame.render_widget(meta, cols[1]);
@@ -860,7 +865,13 @@ fn draw_header(frame: &mut Frame, app: &AppState, area: Rect) {
 
 fn draw_overview(frame: &mut Frame, app: &AppState, area: Rect) {
     let kpi_h = 6u16;
-    let hm_h = if area.height >= 24 { 10u16 } else { 9u16 };
+    let hm_h = if area.height >= 26 {
+        11u16
+    } else if area.height >= 24 {
+        10u16
+    } else {
+        9u16
+    };
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -942,15 +953,10 @@ fn draw_kpi_cards(frame: &mut Frame, app: &AppState, area: Rect) {
             .split(rows[r_idx]);
         for (c_idx, (label, val)) in row_cards.iter().enumerate() {
             let widget = Paragraph::new(Line::from(Span::styled(
-                format!(" {val}"),
+                val.clone(),
                 Style::default().fg(p.fg()).add_modifier(Modifier::BOLD),
             )))
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title(format!(" {label} "))
-                    .border_style(Style::default().fg(p.muted())),
-            );
+            .block(p.panel(format!(" {label} ")));
             frame.render_widget(widget, cols[c_idx]);
         }
     }
@@ -958,11 +964,8 @@ fn draw_kpi_cards(frame: &mut Frame, app: &AppState, area: Rect) {
 
 fn draw_calendar_panel(frame: &mut Frame, app: &AppState, area: Rect) {
     let p = app.palette;
-    let title = format!(" Activity Heatmap · {} (m cycle) ", app.metric.label());
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(title)
-        .border_style(Style::default().fg(p.muted()));
+    let title = format!(" Activity · {} (m cycle) ", app.metric.label());
+    let block = p.panel(title);
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
@@ -974,12 +977,12 @@ fn draw_calendar_panel(frame: &mut Frame, app: &AppState, area: Rect) {
         return;
     };
 
-    // Reserve 4 chars for day labels ("Mon ") and 1 char padding.
+    // Reserve 4 chars for day labels ("Mon ") and 1 char trailing breathing room.
     let usable_w = inner.width.saturating_sub(5) as usize;
     let visible_weeks = (usable_w / 2).clamp(1, hm.weeks);
     let start_col = hm.weeks.saturating_sub(visible_weeks);
 
-    let mut lines: Vec<Line> = Vec::with_capacity(8);
+    let mut lines: Vec<Line> = Vec::with_capacity(9);
     // Month header row (only if room for 8 lines: 1 month + 7 days).
     if inner.height >= 8 {
         let mut month_s = String::from("    ");
@@ -1027,15 +1030,26 @@ fn draw_calendar_panel(frame: &mut Frame, app: &AppState, area: Rect) {
         lines.push(Line::from(spans));
     }
 
+    // Quiet inline legend row when vertical space allows.
+    if inner.height >= 9 {
+        let mut leg = vec![Span::styled("    Less ", Style::default().fg(p.muted()))];
+        for lvl in 0..=4u8 {
+            let g = p.heat_glyph(lvl);
+            leg.push(Span::styled(format!("{g} "), p.heat_level_style(lvl)));
+        }
+        leg.push(Span::styled(
+            format!("More   ·   {} active days", hm.active_days),
+            Style::default().fg(p.muted()),
+        ));
+        lines.push(Line::from(leg));
+    }
+
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
 fn draw_top_models_compact(frame: &mut Frame, app: &AppState, area: Rect) {
     let p = app.palette;
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(" Top Models ")
-        .border_style(Style::default().fg(p.muted()));
+    let block = p.panel(" Top Models ");
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
@@ -1112,16 +1126,15 @@ fn draw_quota(frame: &mut Frame, app: &AppState, area: Rect, now_ms: i64) {
         let best = Paragraph::new(lines).block(
             Block::default()
                 .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .padding(Padding::horizontal(1))
                 .title(" Best Account ")
                 .border_style(Style::default().fg(p.ok())),
         );
         frame.render_widget(best, chunks[0]);
     }
 
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(" Quota Pools & Burn-Rate Forecast ")
-        .border_style(Style::default().fg(p.muted()));
+    let block = p.panel(" Quota Pools & Burn-Rate Forecast ");
     let inner = block.inner(chunks[1]);
     frame.render_widget(block, chunks[1]);
 
@@ -1198,10 +1211,7 @@ fn draw_quota(frame: &mut Frame, app: &AppState, area: Rect, now_ms: i64) {
 
 fn draw_models(frame: &mut Frame, app: &AppState, area: Rect) {
     let p = app.palette;
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(format!(" Models ({}) ", app.models.len()))
-        .border_style(Style::default().fg(p.muted()));
+    let block = p.panel(format!(" Models ({}) ", app.models.len()));
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
@@ -1293,20 +1303,19 @@ fn draw_sessions(frame: &mut Frame, app: &AppState, area: Rect) {
         Paragraph::new(Line::from(search_text)).block(
             Block::default()
                 .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .padding(Padding::horizontal(1))
                 .title(search_title)
                 .border_style(Style::default().fg(search_border)),
         ),
         chunks[0],
     );
 
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(format!(
-            " Sessions ({}) · Subagent nodes: {} ",
-            app.sessions.len(),
-            app.subagent_node_count
-        ))
-        .border_style(Style::default().fg(p.muted()));
+    let block = p.panel(format!(
+        " Sessions ({}) · Subagent nodes: {} ",
+        app.sessions.len(),
+        app.subagent_node_count
+    ));
     let inner = block.inner(chunks[1]);
     frame.render_widget(block, chunks[1]);
 
@@ -1366,13 +1375,10 @@ fn draw_tips(frame: &mut Frame, app: &AppState, area: Rect) {
         .constraints([Constraint::Min(6), Constraint::Length(6)])
         .split(area);
 
-    let block = Block::default()
-        .borders(Borders::ALL)
-        .title(format!(
-            " Optimization Tips ({}) · d dismiss 14d ",
-            app.tips.len()
-        ))
-        .border_style(Style::default().fg(p.muted()));
+    let block = p.panel(format!(
+        " Optimization Tips ({}) · d dismiss 14d ",
+        app.tips.len()
+    ));
     let inner = block.inner(chunks[0]);
     frame.render_widget(block, chunks[0]);
 
@@ -1437,12 +1443,7 @@ fn draw_tips(frame: &mut Frame, app: &AppState, area: Rect) {
         Line::from(db_line),
         Line::from(ls_line),
     ])
-    .block(
-        Block::default()
-            .borders(Borders::ALL)
-            .title(" Collector & System Status ")
-            .border_style(Style::default().fg(p.muted())),
-    );
+    .block(p.panel(" Collector & System Status "));
     frame.render_widget(sys, chunks[1]);
 }
 
@@ -1493,6 +1494,8 @@ fn draw_help_modal(frame: &mut Frame, app: &AppState, area: Rect) {
     let widget = Paragraph::new(lines).block(
         Block::default()
             .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .padding(Padding::horizontal(1))
             .title(" Keybindings ")
             .border_style(Style::default().fg(p.accent())),
     );
@@ -1735,6 +1738,10 @@ mod tests {
         app.tab = 1;
         let quota_txt = render_once_text(&app, 120, 34, now_ms).expect("render quota mono");
         assert!(quota_txt.contains("[#"), "expected ASCII bar in mono mode");
+        assert!(
+            !quota_txt.contains('■'),
+            "unexpected Unicode square in mono mode"
+        );
         assert!(
             !quota_txt.contains('█'),
             "unexpected Unicode block in mono mode"
