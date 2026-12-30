@@ -450,7 +450,7 @@ button.btn svg {
 
 .hm-footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-top: 4px;
   font-size: 11px;
@@ -475,9 +475,9 @@ button.btn svg {
   opacity: 1;
 }
 
-/* Hourly rhythm — subtle & airy directly underneath */
+/* Hourly rhythm — proper section matching Token activity & Top models */
 .hour-wrap {
-  margin-top: 12px;
+  margin-top: 0;
   overflow-x: auto;
   overflow-y: hidden;
   padding-bottom: 2px;
@@ -1259,7 +1259,6 @@ th.sortable:hover {
           <div class="hm-months" id="hm-months"></div>
         </div>
         <div class="hm-footer">
-          <span>Hourly rhythm</span>
           <div class="hm-legend" aria-hidden="true">
             <span>Less</span>
             <div class="hm-cell"></div>
@@ -1270,6 +1269,13 @@ th.sortable:hover {
             <span>More</span>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-title">Hourly rhythm</span>
+        <span class="section-meta">Local time · 7×24</span>
       </div>
       <div class="hour-wrap">
         <div class="hour-grid" id="hour-grid"></div>
