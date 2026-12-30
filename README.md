@@ -18,7 +18,18 @@
 > **Current Status:** **AGY Observer** is released and ready to install as an **Antigravity Plugin** with built-in SHA-256 verified **self-update** (`agy-observer update`). Other surfaces (standalone TUI, GPUI desktop app, offline HTML export, statusline/hook/timer) are currently in the **building & testing phase**.
 
 <p align="center">
-  <img src="docs/assets/observer-ui.png" alt="AGY Observer plugin dashboard preview" width="880" />
+  <img src="docs/assets/overview.png" alt="AGY Observer overview dashboard" width="880" />
+</p>
+
+## Screenshots
+
+| **Sessions** | **Dedicated Session Page (`#/session/<id>`)** |
+| :---: | :---: |
+| <img src="docs/assets/sessions.png" alt="Sessions tab with sorting and search" width="440" /> | <img src="docs/assets/session-detail.png" alt="Dedicated session analytics page" width="440" /> |
+
+<p align="center">
+  <strong>Skills &amp; Plugins</strong><br />
+  <img src="docs/assets/skills-plugins.png" alt="Skills and Plugins token breakdown" width="880" />
 </p>
 
 ---
