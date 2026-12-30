@@ -218,7 +218,11 @@ pub fn compute_calendar_heatmap(
             };
             let total_tok = ni + cr + out;
             let prompt = ni + cr;
-            let cache_pct = (prompt > 0).then(|| (cr as f64 / prompt as f64) * 100.0);
+            let cache_pct = if prompt > 0 {
+                Some((cr as f64 / prompt as f64) * 100.0)
+            } else {
+                None
+            };
             let val = acc.map_or(0, |a| metric_value(metric, a));
             let lvl = quantize_value(val, thresholds);
 
@@ -238,8 +242,11 @@ pub fn compute_calendar_heatmap(
     }
 
     let win_prompt = win_new_in + win_cache_read;
-    let window_cache_hit_pct =
-        (win_prompt > 0).then(|| (win_cache_read as f64 / win_prompt as f64) * 100.0);
+    let window_cache_hit_pct = if win_prompt > 0 {
+        Some((win_cache_read as f64 / win_prompt as f64) * 100.0)
+    } else {
+        None
+    };
 
     Ok(CalendarHeatmap {
         metric,
