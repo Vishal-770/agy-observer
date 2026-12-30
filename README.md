@@ -4,6 +4,8 @@ A fast, local-first, read-only usage and quota monitor for **Google Antigravity*
 
 Everything reads from the same normalized local SQLite store (`~/.gemini/config/plugin_data/agy-observer/observer.db`) — one collector, zero double-counting, zero hardcoded fallback models, and zero credential logging.
 
+![AGY Observer UI](docs/assets/observer-ui.png)
+
 ---
 
 ## What's Included
