@@ -1,7 +1,7 @@
 {
   "name": "agy-observer",
   "displayName": "AGY Observer",
-  "version": "0.1.0",
+  "version": "0.1.4",
   "description": "Local-first token usage, heatmaps, model analytics, and live quota forecasting for Google Antigravity.",
   "logo": "assets/logo.svg",
   "repository": "https://github.com/Vishal-770/agy-observer",
