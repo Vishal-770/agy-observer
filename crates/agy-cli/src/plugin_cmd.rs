@@ -119,6 +119,40 @@ pub fn run_install_plugin(dir_override: Option<&Path>, uninstall: bool) -> Resul
     Ok(())
 }
 
+/// Refreshes the installed plugin bundle binary and manifests if the plugin is
+/// already installed, without touching `config.json` or `observer.db`.
+pub fn refresh_installed_plugin_binary(exe_bytes: &[u8]) -> Result<()> {
+    let target = default_plugin_dir();
+    if !target.join("plugin.json").exists() {
+        return Ok(());
+    }
+    let bin_name = bin_filename();
+    let (mcp_cfg, sidecar_cfg) = render_platform_manifests(&target);
+    atomic_write_bytes(&target.join("plugin.json"), PLUGIN_JSON.as_bytes())?;
+    atomic_write_bytes(&target.join("mcp_config.json"), mcp_cfg.as_bytes())?;
+    atomic_write_bytes(
+        &target
+            .join("sidecars")
+            .join("observer")
+            .join("sidecar.json"),
+        sidecar_cfg.as_bytes(),
+    )?;
+    atomic_write_bytes(&target.join("assets").join("logo.svg"), LOGO_SVG.as_bytes())?;
+    let exe_dst = target.join("bin").join(bin_name);
+    atomic_write_bytes(&exe_dst, exe_bytes)?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = std::fs::metadata(&exe_dst)?.permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&exe_dst, perms)?;
+    }
+
+    println!("Refreshed installed plugin at {}", target.display());
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

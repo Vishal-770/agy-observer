@@ -1,6 +1,7 @@
 mod plugin_cmd;
 mod quota_cmds;
 mod tui;
+mod update_cmd;
 
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -186,6 +187,15 @@ enum Command {
         #[arg(long)]
         uninstall: bool,
     },
+    /// Check for and install the latest GitHub Release (verifies SHA-256 checksum).
+    Update {
+        /// Only check if a newer release is available without installing.
+        #[arg(long)]
+        check: bool,
+        /// Do not refresh the installed Antigravity plugin binary.
+        #[arg(long)]
+        skip_plugin: bool,
+    },
 }
 
 #[derive(Copy, Clone, ValueEnum)]
@@ -300,6 +310,9 @@ fn main() -> Result<()> {
         }
         Some(Command::InstallPlugin { dir, uninstall }) => {
             return plugin_cmd::run_install_plugin(dir.as_deref(), *uninstall);
+        }
+        Some(Command::Update { check, skip_plugin }) => {
+            return update_cmd::run_update(*check, *skip_plugin);
         }
         _ => {}
     }
@@ -655,7 +668,10 @@ fn main() -> Result<()> {
                 },
             )?;
         }
-        Command::Serve { .. } | Command::Mcp | Command::InstallPlugin { .. } => {
+        Command::Serve { .. }
+        | Command::Mcp
+        | Command::InstallPlugin { .. }
+        | Command::Update { .. } => {
             unreachable!("handled before synchronous collector sync")
         }
     }
