@@ -309,6 +309,241 @@ impl LsClient {
         }
         Ok(out)
     }
+
+    /// Fetches the live context window breakdown (`tokenBreakdown.groups[]`) and
+    /// turn-by-turn context growth series for `cascade_id` via
+    /// `GetCascadeTrajectoryGeneratorMetadata` (with `includeMessages: false`).
+    pub fn get_context_breakdown(&self, cascade_id: &str) -> Result<Option<ContextBreakdown>> {
+        let body = serde_json::json!({
+            "cascadeId": cascade_id,
+            "generatorMetadataOffset": 0,
+            "includeMessages": false,
+        });
+        let resp: GetGeneratorMetadataResp =
+            self.rpc_post("GetCascadeTrajectoryGeneratorMetadata", &body)?;
+
+        struct LatestBreakdown {
+            max_context_tokens: Option<u64>,
+            estimated_tokens_used: Option<u64>,
+            truncation_reason: Option<String>,
+            tb: TokenBreakdownDto,
+        }
+
+        let mut growth: Vec<ContextGrowthPoint> = Vec::new();
+        let mut latest_tb: Option<LatestBreakdown> = None;
+
+        for (idx, gm) in resp.generator_metadata.into_iter().enumerate() {
+            let Some(cwm) = gm
+                .chat_model
+                .and_then(|cm| cm.chat_start_metadata)
+                .and_then(|csm| csm.context_window_metadata)
+            else {
+                continue;
+            };
+            let est = cwm.estimated_tokens_used.unwrap_or(0).max(0) as u64;
+            let max_c = cwm.max_context_tokens.unwrap_or(0).max(0) as u64;
+            let tb_total = cwm
+                .token_breakdown
+                .as_ref()
+                .and_then(|t| t.total_tokens)
+                .unwrap_or(0)
+                .max(0) as u64;
+            let used = if tb_total > 0 { tb_total } else { est };
+            if used > 0 {
+                growth.push(ContextGrowthPoint {
+                    gen_index: idx as u64,
+                    total_tokens: used,
+                    max_tokens: (max_c > 0).then_some(max_c),
+                });
+            }
+            if let Some(tb) = cwm.token_breakdown {
+                latest_tb = Some(LatestBreakdown {
+                    max_context_tokens: (max_c > 0).then_some(max_c),
+                    estimated_tokens_used: (est > 0).then_some(est),
+                    truncation_reason: cwm.truncation_reason,
+                    tb,
+                });
+            }
+        }
+
+        let Some(LatestBreakdown {
+            max_context_tokens,
+            estimated_tokens_used,
+            truncation_reason,
+            tb,
+        }) = latest_tb
+        else {
+            return Ok(None);
+        };
+
+        let mut groups: Vec<ContextGroup> = tb
+            .groups
+            .into_iter()
+            .map(|g| {
+                let mut children: Vec<ContextChild> = g
+                    .children
+                    .into_iter()
+                    .map(|c| ContextChild {
+                        name: c.name.unwrap_or_default(),
+                        tokens: c.num_tokens.unwrap_or(0).max(0) as u64,
+                    })
+                    .collect();
+                children.sort_by_key(|c| std::cmp::Reverse(c.tokens));
+                ContextGroup {
+                    name: g.name.unwrap_or_default(),
+                    group_type: g.group_type.unwrap_or_default(),
+                    tokens: g.num_tokens.unwrap_or(0).max(0) as u64,
+                    children,
+                }
+            })
+            .collect();
+        groups.sort_by_key(|g| std::cmp::Reverse(g.tokens));
+
+        let total_tokens = tb
+            .total_tokens
+            .map(|v| v.max(0) as u64)
+            .filter(|&v| v > 0)
+            .unwrap_or_else(|| groups.iter().map(|g| g.tokens).sum());
+
+        // Downsample growth curve gently if very long (> 120 points) to keep payloads crisp.
+        if growth.len() > 120 {
+            let step = growth.len().div_ceil(120);
+            let mut sampled: Vec<ContextGrowthPoint> =
+                growth.iter().step_by(step).cloned().collect();
+            if let Some(last) = growth.last()
+                && sampled.last().map(|p| p.gen_index) != Some(last.gen_index)
+            {
+                sampled.push(last.clone());
+            }
+            growth = sampled;
+        }
+
+        Ok(Some(ContextBreakdown {
+            cascade_id: cascade_id.to_string(),
+            total_tokens,
+            max_context_tokens,
+            estimated_tokens_used,
+            truncation_reason,
+            groups,
+            growth,
+        }))
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContextChild {
+    pub name: String,
+    pub tokens: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContextGroup {
+    pub name: String,
+    pub group_type: String,
+    pub tokens: u64,
+    pub children: Vec<ContextChild>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContextGrowthPoint {
+    pub gen_index: u64,
+    pub total_tokens: u64,
+    pub max_tokens: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContextBreakdown {
+    pub cascade_id: String,
+    pub total_tokens: u64,
+    pub max_context_tokens: Option<u64>,
+    pub estimated_tokens_used: Option<u64>,
+    pub truncation_reason: Option<String>,
+    pub groups: Vec<ContextGroup>,
+    pub growth: Vec<ContextGrowthPoint>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct GetGeneratorMetadataResp {
+    #[serde(default, rename = "generatorMetadata")]
+    generator_metadata: Vec<GeneratorMetadataDto>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct GeneratorMetadataDto {
+    #[serde(default, rename = "chatModel")]
+    chat_model: Option<ChatModelDto>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ChatModelDto {
+    #[serde(default, rename = "chatStartMetadata")]
+    chat_start_metadata: Option<ChatStartMetadataDto>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ChatStartMetadataDto {
+    #[serde(default, rename = "contextWindowMetadata")]
+    context_window_metadata: Option<ContextWindowMetadataDto>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ContextWindowMetadataDto {
+    #[serde(
+        default,
+        rename = "maxContextTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    max_context_tokens: Option<i64>,
+    #[serde(
+        default,
+        rename = "estimatedTokensUsed",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    estimated_tokens_used: Option<i64>,
+    #[serde(default, rename = "truncationReason")]
+    truncation_reason: Option<String>,
+    #[serde(default, rename = "tokenBreakdown")]
+    token_breakdown: Option<TokenBreakdownDto>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct TokenBreakdownDto {
+    #[serde(
+        default,
+        rename = "totalTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    total_tokens: Option<i64>,
+    #[serde(default)]
+    groups: Vec<TokenBreakdownGroupDto>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct TokenBreakdownGroupDto {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default, rename = "type")]
+    group_type: Option<String>,
+    #[serde(
+        default,
+        rename = "numTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    num_tokens: Option<i64>,
+    #[serde(default)]
+    children: Vec<TokenBreakdownChildDto>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct TokenBreakdownChildDto {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(
+        default,
+        rename = "numTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    num_tokens: Option<i64>,
 }
 
 /// Extracts `5x` or `20x` Ultra tier multiplier dynamically from tier metadata.
