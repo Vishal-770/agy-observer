@@ -1,0 +1,14 @@
+[package]
+name = "agy-store"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+agy-core.workspace = true
+anyhow.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true
