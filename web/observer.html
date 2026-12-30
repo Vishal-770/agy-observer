@@ -321,30 +321,33 @@ select.text-select option {
 
 .hm-scroll {
   overflow-x: auto;
-  padding-bottom: 4px;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.hm-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .hm-grid {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(10px, 1fr);
+  grid-auto-columns: minmax(0, 1fr);
   grid-template-rows: repeat(7, auto);
-  gap: 4px;
+  gap: 3px;
   width: 100%;
-  min-width: 680px;
 }
 
 .hm-cell {
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--cell-off);
-  transition: opacity 120ms var(--ease), transform 120ms var(--ease);
 }
 
 .hm-cell:not(.empty):hover {
-  opacity: 0.85;
-  transform: scale(1.12);
+  outline: 1px solid var(--fg-sec);
+  outline-offset: 0;
 }
 
 .hm-cell.empty {
@@ -359,11 +362,10 @@ select.text-select option {
 .hm-months {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(10px, 1fr);
-  gap: 4px;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
   width: 100%;
-  min-width: 680px;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .hm-month-label {
@@ -433,13 +435,13 @@ select.text-select option {
 .hour-cell {
   width: 16px;
   height: 16px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--cell-off);
-  transition: opacity 120ms var(--ease);
 }
 
 .hour-cell:hover {
-  opacity: 0.78;
+  outline: 1px solid var(--fg-sec);
+  outline-offset: 0;
 }
 
 .hour-cell.l1 { background: var(--accent-1); }
@@ -684,20 +686,19 @@ td.trunc {
   padding: 6px 0;
 }
 
-/* Tooltip */
+/* Tooltip — flat solid surface + crisp hairline, zero glow */
 #tooltip {
   position: fixed;
   pointer-events: none;
   background: var(--surface);
   color: var(--fg);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 8px 12px;
   font-size: 12px;
   line-height: 1.45;
   display: none;
   z-index: 99;
-  box-shadow: 0 8px 24px color-mix(in oklab, CanvasText 18%, transparent);
 }
 
 .tt-date {
@@ -786,6 +787,15 @@ td.trunc {
 
   <section class="stat-bar" id="kpi-grid" aria-label="Key metrics"></section>
 
+  <section class="section" id="quota-card">
+    <div class="section-head">
+      <span class="section-title">Quota pools</span>
+      <span class="section-meta" id="quota-meta"></span>
+    </div>
+    <div id="best-banner"></div>
+    <div id="quota-body"><div class="empty-msg">No quota snapshots cached yet</div></div>
+  </section>
+
   <section class="section">
     <div class="section-head">
       <span class="section-title">Token activity</span>
@@ -807,7 +817,7 @@ td.trunc {
         <div class="hm-months" id="hm-months"></div>
       </div>
       <div class="hm-footer">
-        <span id="hm-sub">Hourly rhythm below</span>
+        <span>Hourly rhythm</span>
         <div class="hm-legend" aria-hidden="true">
           <span>Less</span>
           <div class="hm-cell"></div>
@@ -821,37 +831,6 @@ td.trunc {
     </div>
     <div class="hour-wrap">
       <div class="hour-grid" id="hour-grid"></div>
-    </div>
-  </section>
-
-  <section class="section" id="quota-card">
-    <div class="section-head">
-      <span class="section-title">Quota pools</span>
-      <span class="section-meta" id="quota-meta"></span>
-    </div>
-    <div id="best-banner"></div>
-    <div id="quota-body"><div class="empty-msg">No quota snapshots cached yet</div></div>
-  </section>
-
-  <section class="section hide" id="steps-card">
-    <div class="section-head">
-      <span class="section-title">Active session steps</span>
-      <span class="section-meta" id="steps-meta"></span>
-    </div>
-    <div class="tbl-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Step</th>
-            <th>Model</th>
-            <th class="num">Input</th>
-            <th class="num">Cache</th>
-            <th class="num">Think</th>
-            <th class="num">Out</th>
-          </tr>
-        </thead>
-        <tbody id="steps-tbody"></tbody>
-      </table>
     </div>
   </section>
 
@@ -902,6 +881,28 @@ td.trunc {
           </tr>
         </thead>
         <tbody id="sessions-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section hide" id="steps-card">
+    <div class="section-head">
+      <span class="section-title">Active session steps</span>
+      <span class="section-meta" id="steps-meta"></span>
+    </div>
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Step</th>
+            <th>Model</th>
+            <th class="num">Input</th>
+            <th class="num">Cache</th>
+            <th class="num">Think</th>
+            <th class="num">Out</th>
+          </tr>
+        </thead>
+        <tbody id="steps-tbody"></tbody>
       </table>
     </div>
   </section>
@@ -1129,10 +1130,23 @@ td.trunc {
     grid.onmousemove = (e) => {
       const t = e.target;
       if (!t || !t.dataset || !t.dataset.date) { tip.style.display = 'none'; return; }
+      const metricLabels = {
+        total: 'Tokens',
+        input: 'New input',
+        cached: 'Cache read',
+        output: 'Output',
+        thinking: 'Thinking',
+        'cache-efficiency': 'Cache hit',
+        sessions: 'Sessions',
+      };
+      const valRow = state.metric === 'total' || state.metric === 'sessions'
+        ? ''
+        : '<div class="tt-row"><span>' + esc(metricLabels[state.metric] || 'Metric') + '</span><span>' +
+          (state.metric === 'cache-efficiency' ? Number(t.dataset.val).toFixed(1) + '%' : fmtNum(t.dataset.val)) + '</span></div>';
       tip.innerHTML =
         '<div class="tt-date">' + esc(t.dataset.date) + '</div>' +
         '<div class="tt-row"><span>Tokens</span><span>' + fmtNum(t.dataset.tot) + '</span></div>' +
-        '<div class="tt-row"><span>Value</span><span>' + fmtNum(t.dataset.val) + '</span></div>' +
+        valRow +
         '<div class="tt-row"><span>Sessions</span><span>' + esc(t.dataset.sess) + '</span></div>';
       const x = Math.min(window.innerWidth - 190, e.clientX + 12);
       const y = Math.min(window.innerHeight - 100, e.clientY + 14);
