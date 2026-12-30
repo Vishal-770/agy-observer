@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use anyhow::Result;
@@ -39,6 +40,8 @@ pub fn read_conversation_summaries(db_path: &Path) -> Result<Vec<SummaryRow>> {
         return Ok(Vec::new());
     }
 
+    let fts_titles = load_fts_titles(&conn);
+
     let mut stmt = conn.prepare(
         "SELECT conversation_id, title, step_count, last_modified_time,
                 workspace_uris, source, app_data_dir, agent_name,
@@ -63,9 +66,11 @@ pub fn read_conversation_summaries(db_path: &Path) -> Result<Vec<SummaryRow>> {
         let coordinator: i64 = r.get(11).unwrap_or(0);
         let status: Option<String> = r.get(12).ok();
 
+        let cleaned_title = clean_title(title).or_else(|| fts_titles.get(&conv_id).cloned());
+
         Ok(SummaryRow {
             conversation_id: conv_id,
-            title: clean_opt(title),
+            title: cleaned_title,
             step_count,
             last_modified_ms: lmt_raw.as_deref().and_then(parse_sqlite_datetime_ms),
             workspace_uri: extract_first_workspace(workspace_raw.as_deref()),
@@ -84,6 +89,60 @@ pub fn read_conversation_summaries(db_path: &Path) -> Result<Vec<SummaryRow>> {
         out.push(row?);
     }
     Ok(out)
+}
+
+fn load_fts_titles(conn: &rusqlite::Connection) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    let has_fts: bool = conn
+        .query_row(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversations_fts'",
+            [],
+            |_| Ok(true),
+        )
+        .unwrap_or(false);
+    if !has_fts {
+        return map;
+    }
+    let Ok(mut stmt) = conn.prepare("SELECT conversation_id, title FROM conversations_fts") else {
+        return map;
+    };
+    let Ok(rows) = stmt.query_map([], |r| {
+        let id: String = r.get(0)?;
+        let title: Option<String> = r.get(1).ok();
+        Ok((id, title))
+    }) else {
+        return map;
+    };
+    for (id, title) in rows.flatten() {
+        if let Some(t) = clean_title(title) {
+            map.entry(id).or_insert(t);
+        }
+    }
+    map
+}
+
+fn clean_title(raw: Option<String>) -> Option<String> {
+    let mut text = raw?;
+    for tag in ["ADDITIONAL_METADATA", "CONTEXT_SUMMARY"] {
+        let open = format!("<{tag}>");
+        let close = format!("</{tag}>");
+        while let Some(start) = text.find(&open) {
+            if let Some(end_rel) = text[start..].find(&close) {
+                text.replace_range(start..start + end_rel + close.len(), "");
+            } else {
+                break;
+            }
+        }
+    }
+    for tag in ["<USER_REQUEST>", "</USER_REQUEST>"] {
+        text = text.replace(tag, "");
+    }
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
 }
 
 fn clean_opt(s: Option<String>) -> Option<String> {
@@ -124,4 +183,62 @@ pub fn parse_sqlite_datetime_ms(raw: &str) -> Option<i64> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    #[test]
+    fn falls_back_to_fts_title_and_strips_user_request_tags() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = tmp.path().join("conversation_summaries.db");
+        let conn = Connection::open(&db).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                step_count INTEGER,
+                last_modified_time TEXT,
+                workspace_uris TEXT,
+                source TEXT,
+                app_data_dir TEXT,
+                agent_name TEXT,
+                parent_conversation_id TEXT,
+                spawner_conversation_id TEXT,
+                nesting_depth INTEGER,
+                coordinator INTEGER,
+                status TEXT
+            );
+            CREATE TABLE conversations_fts (conversation_id TEXT, title TEXT);
+            INSERT INTO conversation_summaries VALUES
+                ('c1', '', 10, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, NULL),
+                ('c2', '<USER_REQUEST>', 5, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, NULL),
+                ('c3', '<ADDITIONAL_METADATA>now</ADDITIONAL_METADATA><USER_REQUEST>  Clean Title  </USER_REQUEST>', 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, NULL);
+            INSERT INTO conversations_fts VALUES
+                ('c1', 'Logrix Project Plan Markdown Conversion'),
+                ('c2', 'Recovered From FTS');",
+        )
+        .unwrap();
+        drop(conn);
+
+        let rows = read_conversation_summaries(&db).unwrap();
+        let by_id: HashMap<_, _> = rows
+            .into_iter()
+            .map(|r| (r.conversation_id, r.title))
+            .collect();
+        assert_eq!(
+            by_id.get("c1").and_then(|t| t.as_deref()),
+            Some("Logrix Project Plan Markdown Conversion")
+        );
+        assert_eq!(
+            by_id.get("c2").and_then(|t| t.as_deref()),
+            Some("Recovered From FTS")
+        );
+        assert_eq!(
+            by_id.get("c3").and_then(|t| t.as_deref()),
+            Some("Clean Title")
+        );
+    }
 }
