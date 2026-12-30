@@ -30,17 +30,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Build release workspace
+      - name: Build agy-observer release binary
         shell: bash
         run: |
-          cargo build --workspace --release --locked
+          cargo build --release --locked -p agy-cli
           mkdir -p dist
           if [ -f target/release/agy-observer ]; then
             cp target/release/agy-observer "dist/agy-observer-${{ matrix.target_label }}"
+            chmod +x "dist/agy-observer-${{ matrix.target_label }}"
           elif [ -f target/release/agy-observer.exe ]; then
             cp target/release/agy-observer.exe "dist/agy-observer-${{ matrix.target_label }}.exe"
           else
-            echo "Library-only release (no agy-observer binary yet)." > "dist/build-${{ matrix.target_label }}.txt"
+            echo "ERROR: agy-observer release binary not found"
+            exit 1
           fi
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -59,6 +61,11 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Generate SHA-256 checksums
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
