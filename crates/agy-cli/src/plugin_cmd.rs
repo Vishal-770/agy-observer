@@ -27,15 +27,24 @@ fn bin_filename() -> &'static str {
     }
 }
 
-fn render_platform_manifests() -> (String, String) {
-    if cfg!(windows) {
-        (
-            MCP_CONFIG_JSON.replace("bin/agy-observer", "bin/agy-observer.exe"),
-            SIDECAR_JSON.replace("bin/agy-observer", "bin/agy-observer.exe"),
-        )
-    } else {
-        (MCP_CONFIG_JSON.to_string(), SIDECAR_JSON.to_string())
-    }
+fn json_escape_path(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    let escaped = serde_json::to_string(raw.as_ref()).unwrap_or_else(|_| format!("\"{raw}\""));
+    escaped
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .unwrap_or(raw.as_ref())
+        .to_string()
+}
+
+fn render_platform_manifests(target: &Path) -> (String, String) {
+    let exe_abs = target.join("bin").join(bin_filename());
+    let exe_esc = json_escape_path(&exe_abs);
+    // Antigravity expands `${PLUGIN_ROOT}` / `${PLUGIN_DATA}` in `args`, NOT `command`.
+    // Write the resolved absolute binary path into `command` so fork/exec works on every OS.
+    let mcp_cfg = MCP_CONFIG_JSON.replace("${PLUGIN_ROOT}/bin/agy-observer", &exe_esc);
+    let sidecar_cfg = SIDECAR_JSON.replace("../../bin/agy-observer", &exe_esc);
+    (mcp_cfg, sidecar_cfg)
 }
 
 pub fn run_install_plugin(dir_override: Option<&Path>, uninstall: bool) -> Result<()> {
@@ -73,7 +82,7 @@ pub fn run_install_plugin(dir_override: Option<&Path>, uninstall: bool) -> Resul
         return Ok(());
     }
 
-    let (mcp_cfg, sidecar_cfg) = render_platform_manifests();
+    let (mcp_cfg, sidecar_cfg) = render_platform_manifests(&target);
     atomic_write_bytes(&target.join("plugin.json"), PLUGIN_JSON.as_bytes())?;
     atomic_write_bytes(&target.join("mcp_config.json"), mcp_cfg.as_bytes())?;
     atomic_write_bytes(
@@ -159,7 +168,14 @@ mod tests {
         let mcp_txt =
             std::fs::read_to_string(target.join("mcp_config.json")).expect("read mcp_config");
         let mcp_v: Value = serde_json::from_str(&mcp_txt).expect("parse mcp_config");
-        assert!(mcp_v["mcpServers"]["observer"]["command"].is_string());
+        let cmd = mcp_v["mcpServers"]["observer"]["command"]
+            .as_str()
+            .expect("mcp command str");
+        assert!(
+            !cmd.contains("${PLUGIN_ROOT}"),
+            "command must be resolved absolute path, got {cmd}"
+        );
+        assert!(cmd.ends_with(bin_filename()), "unexpected command: {cmd}");
 
         let sc_txt = std::fs::read_to_string(
             target
@@ -169,6 +185,11 @@ mod tests {
         )
         .expect("read sidecar.json");
         let sc_v: Value = serde_json::from_str(&sc_txt).expect("parse sidecar.json");
+        let sc_cmd = sc_v["command"].as_str().expect("sidecar command str");
+        assert!(
+            sc_cmd.ends_with(bin_filename()),
+            "unexpected sidecar command: {sc_cmd}"
+        );
         assert_eq!(sc_v["has_web_ui"], true);
         assert_eq!(
             sc_v["ui_config"]["views"][0]["entrypoint"],
