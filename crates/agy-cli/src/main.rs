@@ -1,4 +1,5 @@
 mod quota_cmds;
+mod tui;
 
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -148,6 +149,18 @@ enum Command {
         /// Sampling interval in minutes (divisor of 60).
         #[arg(long, default_value_t = 5)]
         interval: u32,
+    },
+    /// Interactive 5-tab terminal dashboard (native ANSI colors, zero hardcoded RGB).
+    Tui {
+        /// Render one static frame and exit (useful for pipes/snapshots).
+        #[arg(long)]
+        once: bool,
+        /// Disable ANSI colors and use plain ASCII blocks/bars.
+        #[arg(long)]
+        mono: bool,
+        /// Background sync & quota refresh interval in seconds.
+        #[arg(long, default_value_t = 60)]
+        refresh_secs: u64,
     },
 }
 
@@ -581,6 +594,22 @@ fn main() -> Result<()> {
         }
         Command::Timer { action, interval } => {
             quota_cmds::run_timer_cmd(&action, interval)?;
+        }
+        Command::Tui {
+            once,
+            mono,
+            refresh_secs,
+        } => {
+            tui::run_tui(
+                &mut store,
+                &db_path,
+                tui::TuiConfig {
+                    once,
+                    mono,
+                    refresh_secs,
+                    initial_period: tui::PeriodFilter::All,
+                },
+            )?;
         }
     }
 
