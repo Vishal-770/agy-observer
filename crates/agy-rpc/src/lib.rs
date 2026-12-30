@@ -10,7 +10,7 @@ pub use accounts::{
 pub use cli_usage::{parse_cli_models_output, parse_cli_usage_json, run_cli_models, run_cli_usage};
 pub use client::{
     ContextBreakdown, ContextChild, ContextGroup, ContextGrowthPoint, LsClient, QuotaSummaryResult,
-    UserStatusSummary,
+    TurnUsageSample, UserStatusSummary,
 };
 pub use discovery::{
     LsEndpoint, discover_daemon_files, discover_default_endpoints, discover_endpoints,
