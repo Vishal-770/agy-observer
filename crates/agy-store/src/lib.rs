@@ -4,7 +4,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use agy_core::{
-    CheckpointRecord, ModelRegistryEntry, SessionRecord, SourceRecord, TurnRecord, UsageTotals,
+    CheckpointRecord, ModelRegistryEntry, QuotaSnapshotRecord, SessionRecord, SourceKind,
+    SourceRecord, TurnRecord, UsageTotals,
 };
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
@@ -460,6 +461,150 @@ impl ObserverStore {
         Ok(())
     }
 
+    /// Inserts a batch of quota snapshots inside a `BEGIN IMMEDIATE` transaction.
+    pub fn insert_quota_snapshots(&mut self, snaps: &[QuotaSnapshotRecord]) -> Result<usize> {
+        if snaps.is_empty() {
+            return Ok(0);
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut written = 0usize;
+        {
+            let mut stmt = tx.prepare_cached(
+                "INSERT INTO quota_snapshots (
+                   account_label, timestamp_ms, group_name, bucket_id, window_label,
+                   remaining_fraction, reset_time_ms, disabled, tier_name, tier_multiplier,
+                   source_kind
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            )?;
+            for s in snaps {
+                stmt.execute(params![
+                    s.account_label,
+                    s.timestamp_ms,
+                    s.group_name,
+                    s.bucket_id,
+                    s.window_label,
+                    s.remaining_fraction,
+                    s.reset_time_ms,
+                    s.disabled as i64,
+                    s.tier_name,
+                    s.tier_multiplier,
+                    s.source_kind.as_str(),
+                ])?;
+                written += 1;
+            }
+        }
+        tx.commit()?;
+        Ok(written)
+    }
+
+    /// Loads quota snapshots ordered by `timestamp_ms ASC`, optionally filtered by account & time.
+    pub fn load_quota_snapshots(
+        &self,
+        account_label: Option<&str>,
+        since_ms: Option<i64>,
+    ) -> Result<Vec<QuotaSnapshotRecord>> {
+        let mut clauses: Vec<&str> = Vec::new();
+        let mut values: Vec<rusqlite::types::Value> = Vec::new();
+        if let Some(acct) = account_label {
+            clauses.push("account_label = ?");
+            values.push(rusqlite::types::Value::Text(acct.to_string()));
+        }
+        if let Some(since) = since_ms {
+            clauses.push("timestamp_ms >= ?");
+            values.push(rusqlite::types::Value::Integer(since));
+        }
+        let where_sql = if clauses.is_empty() {
+            "1 = 1".to_string()
+        } else {
+            clauses.join(" AND ")
+        };
+        let sql = format!(
+            "SELECT account_label, timestamp_ms, group_name, bucket_id, window_label,
+                    remaining_fraction, reset_time_ms, disabled, tier_name, tier_multiplier,
+                    source_kind
+             FROM quota_snapshots WHERE {where_sql}
+             ORDER BY timestamp_ms ASC, id ASC"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(values.iter()), |r| {
+            let sk_str: String = r.get(10)?;
+            Ok(QuotaSnapshotRecord {
+                account_label: r.get(0)?,
+                timestamp_ms: r.get(1)?,
+                group_name: r.get(2)?,
+                bucket_id: r.get(3)?,
+                window_label: r.get(4)?,
+                remaining_fraction: r.get(5)?,
+                reset_time_ms: r.get(6)?,
+                disabled: r.get::<_, i64>(7)? != 0,
+                tier_name: r.get(8)?,
+                tier_multiplier: r.get(9)?,
+                source_kind: SourceKind::parse(&sk_str).unwrap_or(SourceKind::CliUsage),
+            })
+        })?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+
+    /// Returns the most recent snapshot batch per account (preserving original insertion order).
+    pub fn latest_quota_batch(
+        &self,
+        account_label: Option<&str>,
+    ) -> Result<Vec<QuotaSnapshotRecord>> {
+        let sql = if account_label.is_some() {
+            "SELECT account_label, timestamp_ms, group_name, bucket_id, window_label,
+                    remaining_fraction, reset_time_ms, disabled, tier_name, tier_multiplier,
+                    source_kind
+             FROM quota_snapshots
+             WHERE account_label = ?1
+               AND timestamp_ms = (SELECT MAX(timestamp_ms) FROM quota_snapshots WHERE account_label = ?1)
+             ORDER BY id ASC"
+        } else {
+            "SELECT q.account_label, q.timestamp_ms, q.group_name, q.bucket_id, q.window_label,
+                    q.remaining_fraction, q.reset_time_ms, q.disabled, q.tier_name, q.tier_multiplier,
+                    q.source_kind
+             FROM quota_snapshots q
+             INNER JOIN (
+               SELECT account_label, MAX(timestamp_ms) AS max_ts
+               FROM quota_snapshots GROUP BY account_label
+             ) m ON q.account_label = m.account_label AND q.timestamp_ms = m.max_ts
+             ORDER BY q.account_label ASC, q.id ASC"
+        };
+        let mut stmt = self.conn.prepare(sql)?;
+        let mapper = |r: &rusqlite::Row<'_>| {
+            let sk_str: String = r.get(10)?;
+            Ok(QuotaSnapshotRecord {
+                account_label: r.get(0)?,
+                timestamp_ms: r.get(1)?,
+                group_name: r.get(2)?,
+                bucket_id: r.get(3)?,
+                window_label: r.get(4)?,
+                remaining_fraction: r.get(5)?,
+                reset_time_ms: r.get(6)?,
+                disabled: r.get::<_, i64>(7)? != 0,
+                tier_name: r.get(8)?,
+                tier_multiplier: r.get(9)?,
+                source_kind: SourceKind::parse(&sk_str).unwrap_or(SourceKind::CliUsage),
+            })
+        };
+        let mut out = Vec::new();
+        if let Some(acct) = account_label {
+            for r in stmt.query_map(params![acct], mapper)? {
+                out.push(r?);
+            }
+        } else {
+            for r in stmt.query_map([], mapper)? {
+                out.push(r?);
+            }
+        }
+        Ok(out)
+    }
+
     pub fn optimize(&self) -> Result<()> {
         self.conn.execute_batch("PRAGMA optimize;")?;
         Ok(())
@@ -725,5 +870,49 @@ mod tests {
             )
             .unwrap();
         assert_eq!(store.search_sessions_fts("Parser", 10).unwrap(), vec!["c1"]);
+    }
+
+    #[test]
+    fn quota_snapshots_persist_disabled_and_latest_batch() {
+        let mut store = ObserverStore::open_in_memory().unwrap();
+        let snaps = vec![
+            QuotaSnapshotRecord {
+                account_label: "host".into(),
+                timestamp_ms: 1_000,
+                group_name: "Gemini Models".into(),
+                bucket_id: "gemini-weekly".into(),
+                window_label: "weekly".into(),
+                remaining_fraction: Some(0.8),
+                reset_time_ms: Some(9_000),
+                disabled: false,
+                tier_name: Some("Ultra".into()),
+                tier_multiplier: Some("20x".into()),
+                source_kind: SourceKind::Rpc,
+            },
+            QuotaSnapshotRecord {
+                account_label: "host".into(),
+                timestamp_ms: 2_000,
+                group_name: "Gemini Models".into(),
+                bucket_id: "gemini-5h".into(),
+                window_label: "5h".into(),
+                remaining_fraction: Some(1.0),
+                reset_time_ms: None,
+                disabled: true,
+                tier_name: Some("Ultra".into()),
+                tier_multiplier: Some("20x".into()),
+                source_kind: SourceKind::CliUsage,
+            },
+        ];
+        assert_eq!(store.insert_quota_snapshots(&snaps).unwrap(), 2);
+
+        let all = store.load_quota_snapshots(Some("host"), None).unwrap();
+        assert_eq!(all.len(), 2);
+        assert!(all[1].disabled);
+        assert_eq!(all[1].reset_time_ms, None);
+
+        let latest = store.latest_quota_batch(Some("host")).unwrap();
+        assert_eq!(latest.len(), 1);
+        assert_eq!(latest[0].bucket_id, "gemini-5h");
+        assert_eq!(latest[0].timestamp_ms, 2_000);
     }
 }
