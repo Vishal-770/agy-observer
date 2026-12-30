@@ -1,3 +1,4 @@
+mod plugin_cmd;
 mod quota_cmds;
 mod tui;
 
@@ -162,6 +163,29 @@ enum Command {
         #[arg(long, default_value_t = 60)]
         refresh_secs: u64,
     },
+    /// Run loopback HTTP sidecar server (AUX_PANE / FULL_PANE web view).
+    Serve {
+        /// Run in Antigravity sidecar mode (reads ANTIGRAVITY_SIDECAR_* env vars).
+        #[arg(long)]
+        sidecar: bool,
+        /// Optional loopback port override (default: env or ephemeral 0).
+        #[arg(long)]
+        port: Option<u16>,
+        /// Optional X-Sidecar-Token override (default: ANTIGRAVITY_SIDECAR_UI_TOKEN).
+        #[arg(long)]
+        token: Option<String>,
+    },
+    /// Run stdio JSON-RPC 2.0 MCP server + SEP-1865 MCP App (`ui://observer/app.html`).
+    Mcp,
+    /// Atomically install or uninstall the official Antigravity plugin bundle.
+    InstallPlugin {
+        /// Target plugin directory (default: ~/.gemini/config/plugins/agy-observer).
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        /// Remove installed plugin files (never touches config.json or observer.db).
+        #[arg(long)]
+        uninstall: bool,
+    },
 }
 
 #[derive(Copy, Clone, ValueEnum)]
@@ -260,6 +284,26 @@ fn pick_color(ascii: bool) -> ColorMode {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let db_path = cli.db.clone().unwrap_or_else(default_db_path);
+
+    // Fast-path plugin/daemon subcommands BEFORE synchronous Collector::sync_all.
+    match &cli.command {
+        Some(Command::Serve {
+            sidecar,
+            port,
+            token,
+        }) => {
+            let cfg = agy_sidecar::SidecarConfig::from_env(db_path, *port, token.clone(), *sidecar);
+            return agy_sidecar::run_server(cfg);
+        }
+        Some(Command::Mcp) => {
+            return agy_mcp::run_stdio(db_path, cli.no_sync);
+        }
+        Some(Command::InstallPlugin { dir, uninstall }) => {
+            return plugin_cmd::run_install_plugin(dir.as_deref(), *uninstall);
+        }
+        _ => {}
+    }
+
     let mut store = ObserverStore::open(&db_path)?;
     let _healed = store.verify_and_heal_rollups()?;
 
@@ -610,6 +654,9 @@ fn main() -> Result<()> {
                     initial_period: tui::PeriodFilter::All,
                 },
             )?;
+        }
+        Command::Serve { .. } | Command::Mcp | Command::InstallPlugin { .. } => {
+            unreachable!("handled before synchronous collector sync")
         }
     }
 

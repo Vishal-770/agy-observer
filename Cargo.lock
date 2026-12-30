@@ -22,7 +22,9 @@ dependencies = [
  "agy-analytics",
  "agy-collect",
  "agy-core",
+ "agy-mcp",
  "agy-rpc",
+ "agy-sidecar",
  "agy-store",
  "anyhow",
  "chrono",
@@ -30,6 +32,7 @@ dependencies = [
  "crossterm",
  "ratatui",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -59,6 +62,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "agy-mcp"
+version = "0.1.0"
+dependencies = [
+ "agy-analytics",
+ "agy-core",
+ "agy-sidecar",
+ "agy-store",
+ "anyhow",
+ "chrono",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "agy-proto"
 version = "0.1.0"
 dependencies = [
@@ -74,6 +91,23 @@ dependencies = [
  "anyhow",
  "chrono",
  "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "agy-sidecar"
+version = "0.1.0"
+dependencies = [
+ "agy-analytics",
+ "agy-collect",
+ "agy-core",
+ "agy-rpc",
+ "agy-store",
+ "anyhow",
+ "chrono",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tempfile",
