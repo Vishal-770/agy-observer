@@ -1,105 +1,142 @@
 # AGY Observer
 
-A fast, local-first, read-only usage and quota monitor for **Google Antigravity** (Desktop, IDE, `agy` CLI, and VS Code extension), written in pure Rust (`Edition 2024`, `#![forbid(unsafe_code)]`).
+Local-first, read-only token usage, heatmap, and live quota monitor for **Google Antigravity** (Desktop, IDE, `agy` CLI, and VS Code extension). Built in pure Rust (`Edition 2024`, `#![forbid(unsafe_code)]`).
 
-Everything reads from the same normalized local SQLite store (`~/.gemini/config/plugin_data/agy-observer/observer.db`) — one collector, zero double-counting, zero hardcoded fallback models, and zero credential logging.
+All surfaces share one normalized SQLite database (`~/.gemini/config/plugin_data/agy-observer/observer.db`) — zero double-counting, zero hardcoded fallback models, and zero credential logging.
 
 ![AGY Observer UI](docs/assets/observer-ui.png)
 
 ---
 
-## What's Included
+## Surfaces at a Glance
 
-| Surface | Binary / Command | Size | Best For |
-| --- | --- | --- | --- |
-| **CLI + Analytics** | `agy-observer <cmd>` | ~5.0 MB | Fast terminal reports, heatmaps, exports, scripting |
-| **Interactive TUI** | `agy-observer tui` | ~5.0 MB | 5-tab keyboard dashboard (native terminal colors) |
-| **Offline HTML** | `agy-observer html` | ~5.0 MB | Zero-CDN shareable single-file report |
-| **Antigravity Plugin** | `agy-observer install-plugin` | ~5.0 MB | Sidecar (`AUX_PANE`) + MCP App (`aux_pane` & `global`) |
-| **CLI Integrations** | `statusline` / `hook` / `timer` | ~5.0 MB | Live bar in `agy` CLI, zero-token `#quota` hook, periodic sampling |
-| **GPUI Desktop App** | `agy-observer-desktop` | ~23 MB | Standalone native 120 FPS Wayland GPU window |
-
----
-
-## Core Guarantees
-
-- **Read-only on `~/.gemini/`:** Opens live Antigravity SQLite databases in `?mode=ro` URI mode (handles WAL safely without modifying source files). `antigravity-backup/` is excluded by default.
-- **No double-counting:** Deduplicates globally by `conversation_id` across Desktop, IDE, and CLI (`.db > transcript.jsonl > .pb`).
-- **Accurate token accounting:** Verified `UsageMetadata` fields (`f9` = thinking, `f10` = candidate, `f3 == f9 + f10`). Missing fields stay `NULL`/`unknown` instead of silently becoming `0`.
-- **Zero hardcoding:** No fallback model names or fake `$0` prices. Unseen models surface honestly as `unknown-model-<enum>` until resolved via transcript cross-pollination or live `GetAvailableModels` RPC.
-- **No AI-slop / hardcoded themes:**
-  - Web UI / Plugin / Offline HTML bind to Antigravity's `--color-*` host CSS tokens with neutral `prefers-color-scheme` fallbacks.
-  - TUI uses native terminal ANSI colors (`Color::Reset` + 16-color slots) and supports `--mono` ASCII-only mode.
-  - GPUI Desktop uses `gpui-component` semantic theme tokens synced with OS dark/light mode.
-- **Memory & secret safety:** `#![forbid(unsafe_code)]` across the entire repo. CSRF tokens, OAuth tokens, API keys, and home paths are redacted (`[REDACTED]`).
+| Surface | How to Run | Notes |
+| --- | --- | --- |
+| **CLI** | `agy-observer` | Usage reports, heatmaps, quotas, exports (~5 MB binary) |
+| **Antigravity Plugin** | `agy-observer install-plugin` | Sidecar (`AUX_PANE`) + MCP App (`ui://observer/app.html`) |
+| **Interactive TUI** | `agy-observer tui` | 5-tab terminal dashboard (native ANSI / `--mono`) |
+| **Offline HTML** | `agy-observer html` | Zero-CDN, single-file shareable dashboard |
+| **CLI Integrations** | `statusline` / `hook` / `timer` | Live bar, zero-token `#quota` hook, periodic sampling |
+| **GPUI Desktop App** | `agy-observer-desktop` | Standalone native Wayland GPU window (separate crate) |
 
 ---
 
-## Installation
+## 1. Install the CLI (`agy-observer`)
 
-### Option 1: Download a Prebuilt Release Binary
-Grab the latest binary for your OS from the [GitHub Releases](https://github.com/Vishal-770/agy-observer/releases) page:
+### Prebuilt Binary (recommended)
+Download the latest release for your OS from [GitHub Releases](https://github.com/Vishal-770/agy-observer/releases):
 
 - **Linux (`x86_64`):** `agy-observer-linux-x86_64`
 - **macOS (`arm64`):** `agy-observer-macos-arm64`
 - **Windows (`x86_64`):** `agy-observer-windows-x86_64.exe`
 
-Linux / macOS:
+**Linux / macOS:**
 ```bash
 chmod +x agy-observer-linux-x86_64
 mv agy-observer-linux-x86_64 ~/.local/bin/agy-observer
 agy-observer doctor
 ```
 
-Verify checksum (optional):
+**Windows (PowerShell):**
+Move `agy-observer-windows-x86_64.exe` into a directory on your `PATH` (renamed to `agy-observer.exe`) and run:
+```powershell
+agy-observer doctor
+```
+
+**Verify SHA-256 checksum (optional):**
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-### Option 2: Build from Source (Rust stable)
+### Build from Source (Rust stable)
 ```bash
 git clone https://github.com/Vishal-770/agy-observer.git
 cd agy-observer
 cargo build --release --locked -p agy-cli
-
-# Binary is at: target/release/agy-observer
-./target/release/agy-observer doctor
+cp target/release/agy-observer ~/.local/bin/agy-observer
+agy-observer doctor
 ```
 
-### Option 3: Build the Native GPUI Desktop App (Wayland / Linux)
-`crates/agy-desktop` is intentionally excluded from the default workspace so `agy-observer` stays tiny (~5 MB) with zero GPU dependencies.
+---
+
+## 2. Install the Antigravity Plugin
+
+Once `agy-observer` is installed:
 
 ```bash
-# Requires: wayland-devel libxkbcommon-devel fontconfig-devel freetype-devel (Fedora)
+agy-observer install-plugin
+```
+
+This atomically installs the bundle into `~/.gemini/config/plugins/agy-observer/`:
+- `plugin.json`
+- `mcp_config.json` (with resolved absolute binary path)
+- `sidecars/observer/sidecar.json` (with resolved absolute binary path)
+- `assets/logo.svg`
+- `bin/agy-observer`
+
+**Enable it:** Open Antigravity's **Plugins / Customizations** page and enable **AGY Observer** (restart Antigravity if it does not show up immediately).
+
+- **Antigravity Desktop:** Runs both the `AUX_PANE` sidecar (live `stepDelta` updates) and the MCP App.
+- **Antigravity IDE:** Automatically uses the SEP-1865 MCP App (`ui://observer/app.html`).
+- **MCP tools:** `open_observer`, `get_quota_status`, `get_session_telemetry`, `get_usage_report`.
+
+**Uninstall plugin** (keeps `config.json` and `observer.db` safe):
+```bash
+agy-observer install-plugin --uninstall
+```
+
+---
+
+## 3. Install the Native GPUI Desktop App (Wayland / Linux)
+
+`crates/agy-desktop` is intentionally excluded from the default workspace so `agy-observer` stays small with zero GPU dependencies.
+
+```bash
+# Fedora system packages:
+# sudo dnf install wayland-devel libxkbcommon-devel fontconfig-devel freetype-devel
+
 cargo build --manifest-path crates/agy-desktop/Cargo.toml --release
-
-# Launch the native desktop window:
 ./crates/agy-desktop/target/release/agy-observer-desktop
+```
 
-# Optional headless check (prints JSON summary, no display needed):
+Headless check (prints JSON summary, no display required):
+```bash
 ./crates/agy-desktop/target/release/agy-observer-desktop --snapshot-check
 ```
 
 ---
 
-## Quick Start & Commands
+## 4. Interactive TUI
+
+```bash
+agy-observer tui                    # 5-tab interactive dashboard
+agy-observer tui --once             # Render one frame and exit
+agy-observer tui --mono             # Plain ASCII, zero ANSI colors
+agy-observer tui --refresh-secs 30  # Custom refresh interval
+```
+
+**Keys:** `1`–`5` / `Tab` / `←` `→` switch tabs · `j`/`k` or `↑`/`↓` scroll · `p` period · `m` heatmap metric · `/` search · `d` dismiss tip · `r` refresh · `?` help · `q` quit.
+
+---
+
+## 5. Offline HTML, CLI & Quota Commands
 
 ### Usage & Analytics
 ```bash
-agy-observer                     # Overview KPIs + 16w heatmap + top models
+agy-observer                     # Overview KPIs + heatmap + top models
 agy-observer heatmap -w 26       # GitHub-style calendar heatmap (4..=52 weeks)
-agy-observer heatmap --hours     # 7x24 day-of-week x hour-of-day rhythm
+agy-observer heatmap --hours     # 7x24 hour-of-day rhythm
 agy-observer models              # Per-model token & cache-hit breakdown
 agy-observer sessions --limit 20 # Top sessions by total tokens
 agy-observer session <id>        # Step-by-step breakdown for one session
-agy-observer subagents           # Parent <-> subagent/Swarm token trees
+agy-observer subagents           # Parent <-> subagent token trees
 agy-observer daily               # Daily rollup (also: weekly, monthly)
 agy-observer tips                # Optimization tips (--dismiss <key> for 14d)
-agy-observer search "<query>"    # Full-text FTS5 search over titles/workspaces
+agy-observer search "<query>"    # Full-text FTS5 search
 agy-observer doctor              # Roots, DB stats, sync timing, LS RPC status
 ```
 
-Global filter flags work with all analytics commands:
+Global filters work on all analytics commands:
 ```bash
 agy-observer --since 2026-12-01 --until 2026-12-30 --model <slug> --project <name> --json
 ```
@@ -108,24 +145,15 @@ agy-observer --since 2026-12-01 --until 2026-12-30 --model <slug> --project <nam
 ```bash
 agy-observer export --target overview --format json   # text | json | csv | md
 agy-observer export --target models --format csv
-agy-observer html --out report.html -w 52             # 100% offline, zero-CDN HTML
+agy-observer html --out report.html -w 52             # 100% offline HTML dashboard
 ```
 
-### Interactive TUI
+### Quota, Statusline, Hook & Timer
 ```bash
-agy-observer tui                 # 5-tab interactive dashboard
-agy-observer tui --once          # Render one snapshot frame and exit
-agy-observer tui --mono          # Plain ASCII, zero ANSI colors
-agy-observer tui --refresh-secs 30
-```
-TUI keys: `1`–`5` / `Tab` / `←` `→` switch tabs · `↑`/`↓`/`j`/`k` scroll · `p` cycle period · `m` cycle heatmap metric · `/` FTS5 search · `d` dismiss tip · `r` sync & refresh quota · `?` help · `q` quit.
-
-### Quota, Statusline, Hook & Background Timer
-```bash
-agy-observer quota --refresh         # Live LS Connect-RPC (falls back to `agy -p /usage`)
-agy-observer quota --offline         # Cached SQLite snapshots only
-agy-observer quota --all-accounts    # Poll isolated profiles (~/.gemini-pro*, ~/.agy-profile*)
-agy-observer statusline              # Compact one-line formatter (always exits 0)
+agy-observer quota --refresh              # Live LS Connect-RPC (fallback: `agy -p /usage`)
+agy-observer quota --offline              # Cached SQLite snapshots only
+agy-observer quota --all-accounts         # Poll ~/.gemini-pro* / ~/.agy-profile*
+agy-observer statusline                   # One-line formatter (always exits 0)
 agy-observer timer install --interval 5   # systemd --user (Linux) or launchd (macOS)
 agy-observer timer status
 agy-observer timer uninstall
@@ -133,82 +161,69 @@ agy-observer timer uninstall
 
 ---
 
-## Install the Official Antigravity Plugin
+## 6. Updating
 
-Installs `plugin.json`, `mcp_config.json`, `sidecars/observer/sidecar.json`, `assets/logo.svg`, and a copy of `agy-observer` atomically into `~/.gemini/config/plugins/agy-observer/`:
+Update to the latest GitHub Release in one command (verifies SHA-256 against `SHA256SUMS.txt` before replacing the binary, and refreshes the installed plugin bundle with the new release's own manifests):
 
 ```bash
-agy-observer install-plugin
+agy-observer update               # Download, verify SHA-256, update CLI + plugin
+agy-observer update --check       # Check only without installing
+agy-observer update --skip-plugin # Update CLI binary only
 ```
 
-To uninstall plugin files (leaves `config.json` and `observer.db` untouched):
-```bash
-agy-observer install-plugin --uninstall
-```
+Your existing `observer.db` and `config.json` are never touched. Restart or reload Antigravity after updating so the plugin sidecar runs the new binary.
 
-After installing, open **`agy-observer`** in Antigravity's Plugins / Customizations page to enable it (refresh/restart the desktop app if it does not appear immediately).
-
-- **Antigravity Desktop:** supports both the `AUX_PANE` Sidecar (with `stepDelta` updates and `1.5s/2s/8s` adaptive polling) and the MCP App.
-- **Antigravity IDE:** sidecars are disabled by default, so it uses the SEP-1865 MCP App (`ui://observer/app.html`) automatically.
-- **Zero-token MCP tools:** `open_observer`, `get_quota_status`, `get_session_telemetry`, `get_usage_report` (plus app-only `observer_get_snapshot` and `observer_dismiss_tip`).
+*(To iterate on `web/observer.html` without rebuilding, set `AGY_OBSERVER_APP_HTML=/path/to/web/observer.html`.)*
 
 ---
 
-## How to Trigger a Release (GitHub Actions)
+## Core Guarantees
 
-The release workflow at [`.github/workflows/release.yml`](.github/workflows/release.yml) automatically builds `agy-observer` for **Linux (`x86_64`)**, **macOS (`arm64`)**, and **Windows (`x86_64`)**, generates `SHA256SUMS.txt`, and publishes a GitHub Release with auto-generated release notes.
-
-To cut a release (example: `v0.1.0`):
-```bash
-git checkout main
-git pull --ff-only
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-You can also run a dry-run build (without publishing a Release) from GitHub → **Actions** → **Release** → **Run workflow** (`workflow_dispatch`).
+- **Read-only on `~/.gemini/`:** Opens source SQLite DBs in `?mode=ro` URI mode (WAL-safe). Excludes `antigravity-backup/` by default.
+- **No double-counting:** Deduplicates globally by `conversation_id` across Desktop, IDE, and CLI (`.db > transcript.jsonl > .pb`).
+- **Accurate token accounting:** Uses verified `UsageMetadata` fields (`f9` thinking, `f10` candidate, `f3 == f9 + f10`). Missing fields stay `NULL`/`unknown`.
+- **Zero hardcoding & theme-synced:** No fallback model names or fake `$0` prices. Web UI binds to host `--color-*` CSS variables with neutral `Canvas`/`CanvasText` fallbacks; TUI uses native terminal colors; Desktop uses `gpui-component` semantic tokens.
+- **Memory & secret safety:** `#![forbid(unsafe_code)]` workspace-wide. Redacts CSRF/OAuth tokens, API keys, and home paths.
 
 ---
 
-## Architecture & Crates
+## Releases, Architecture & CI
 
+### Cutting a Release
+The workflow at [`.github/workflows/release.yml`](.github/workflows/release.yml) builds Linux (`x86_64`), macOS (`arm64`), and Windows (`x86_64`) binaries, generates `SHA256SUMS.txt`, and publishes a GitHub Release on any `v*` tag:
+
+```bash
+git checkout main && git pull --ff-only
+git tag -a v0.1.4 -m "Release v0.1.4"
+git push origin v0.1.4
+```
+
+### Repository Layout
 ```text
 crates/
-├── agy-core/       # Domain types, model normalizer, pricing catalog, redactor, atomic I/O
-├── agy-proto/      # Zero-alloc protobuf wire decoder + Connect 5-byte frame codec
-├── agy-store/      # Normalized SQLite (WAL, trigger-maintained usage_hourly, FTS5)
-├── agy-collect/    # Multi-client discovery, read-only SQLite URI opener, transcript parser
-├── agy-analytics/  # Heatmaps, KPIs, TPS, tips, WLS quota forecasting, exporters, HTML
-├── agy-rpc/        # Loopback LS discovery, Connect-RPC client, safe `agy /usage` fallback
-├── agy-sidecar/    # Loopback HTTP server, X-Sidecar-Token, stepDelta, 12s leader lease
-├── agy-mcp/        # Stdio JSON-RPC 2.0 MCP server + SEP-1865 MCP App (ui://)
-├── agy-cli/        # `agy-observer` binary (CLI + ratatui TUI + plugin installer)
-└── agy-desktop/    # Standalone excluded crate: `agy-observer-desktop` (GPUI + Wayland)
-web/observer.html   # Single-file zero-CDN theme-synced UI (Sidecar + MCP App)
-plugin/             # Official Antigravity plugin manifests & logo
-docs/               # Full research & specification suite (01..09)
+├── agy-core/       # Domain types, model normalizer, pricing, redactor, atomic I/O
+├── agy-proto/      # Protobuf wire decoder + Connect 5-byte frame codec
+├── agy-store/      # SQLite store (WAL, usage_hourly trigger, FTS5)
+├── agy-collect/    # Multi-client discovery, read-only SQLite opener, transcript parser
+├── agy-analytics/  # Heatmaps, KPIs, TPS, tips, quota forecasting, exports, HTML
+├── agy-rpc/        # Loopback LS discovery, Connect-RPC client, `agy /usage` fallback
+├── agy-sidecar/    # Loopback HTTP server, X-Sidecar-Token, stepDelta, leader lease
+├── agy-mcp/        # Stdio JSON-RPC 2.0 MCP server + SEP-1865 MCP App
+├── agy-cli/        # `agy-observer` binary (CLI, TUI, plugin installer, updater)
+└── agy-desktop/    # Standalone crate: `agy-observer-desktop` (GPUI + Wayland)
+web/observer.html   # Single-file theme-synced UI (embedded via include_str!)
+plugin/             # Antigravity plugin manifests & logo
+docs/               # Design & specification suite (01..09)
 ```
 
----
-
-## Development & CI
-
-Every PR to `main` must pass all required checks defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
-- `fmt` (`cargo fmt --all -- --check`)
-- `clippy` (`cargo clippy --workspace --all-targets --locked -- -D warnings`)
-- `test` (`cargo test --workspace --locked` on Ubuntu, macOS, and Windows)
-- `safety` (verifies `unsafe_code = "forbid"` and zero `unsafe` blocks in `crates/`)
-
-Local check:
+### Local CI Check
 ```bash
 cargo fmt --all -- --check && \
 cargo clippy --workspace --all-targets --locked -- -D warnings && \
 cargo test --workspace --locked
 ```
 
-See [`docs/README.md`](docs/README.md) for the full design and reverse-engineering specification suite.
-
----
+See [`docs/README.md`](docs/README.md) for the full design documentation.
 
 ## License
 
