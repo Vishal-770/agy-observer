@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::delta::{StepItem, compute_step_delta, hash_steps_revision};
+use crate::skills::build_skills_and_tools_report;
 
 const QUOTA_LOOKBACK_DAYS: i64 = 8;
 
@@ -235,6 +236,15 @@ pub fn build_dashboard_snapshot(
             .collect();
     }
 
+    let live_context = if let Some(cid) = active_conv_id.as_deref() {
+        let eps = discover_default_endpoints();
+        LsClient::connect_first_alive(&eps)
+            .and_then(|client| client.get_context_breakdown(cid).ok().flatten())
+    } else {
+        None
+    };
+    let context_report = build_skills_and_tools_report(None, live_context, kpi.turns);
+
     let new_rev = hash_steps_revision(&curr_steps);
     let mut payload = json!({
         "generatedAtMs": now_ms,
@@ -250,6 +260,7 @@ pub fn build_dashboard_snapshot(
         "accountForecasts": account_forecasts,
         "bestAccounts": best_accounts,
         "tips": tips,
+        "contextReport": context_report,
         "stepRevision": new_rev,
     });
 

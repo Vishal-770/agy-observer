@@ -176,6 +176,11 @@ enum Command {
         #[arg(long)]
         token: Option<String>,
     },
+    /// Inspect live context split, installed skill token costs, MCP servers, and tool schemas.
+    Context {
+        /// Optional conversation ID (defaults to most recent session).
+        id: Option<String>,
+    },
     /// Run stdio JSON-RPC 2.0 MCP server + SEP-1865 MCP App (`ui://observer/app.html`).
     Mcp,
     /// Atomically install or uninstall the official Antigravity plugin bundle.
@@ -667,6 +672,98 @@ fn main() -> Result<()> {
                     initial_period: tui::PeriodFilter::All,
                 },
             )?;
+        }
+        Command::Context { id } => {
+            let stats = store.summary_stats()?;
+            let target_cid = id.or_else(|| {
+                store
+                    .connection()
+                    .query_row(
+                        "SELECT conversation_id FROM sessions ORDER BY COALESCE(last_activity_at, 0) DESC LIMIT 1",
+                        [],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .ok()
+            });
+            let live_ctx = target_cid.as_deref().and_then(|cid| {
+                let eps = agy_rpc::discover_default_endpoints();
+                agy_rpc::LsClient::connect_first_alive(&eps)
+                    .and_then(|c| c.get_context_breakdown(cid).ok().flatten())
+            });
+            let rep = agy_sidecar::build_skills_and_tools_report(
+                None,
+                live_ctx,
+                stats.non_checkpoint_turns,
+            );
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                if let Some(ctx) = &rep.context {
+                    let max_s = ctx
+                        .max_context_tokens
+                        .map(|m| format!(" / {}", agy_analytics::export::fmt_num(m)))
+                        .unwrap_or_default();
+                    println!(
+                        "Context ({}): {}{max_s} tokens",
+                        ctx.cascade_id.chars().take(8).collect::<String>(),
+                        agy_analytics::export::fmt_num(ctx.total_tokens)
+                    );
+                    for g in &ctx.groups {
+                        println!(
+                            "  {:<18} {:>8}",
+                            g.name,
+                            agy_analytics::export::fmt_num(g.tokens)
+                        );
+                    }
+                    println!();
+                } else {
+                    println!(
+                        "Context: live Language Server unavailable (showing disk skill estimates)\n"
+                    );
+                }
+                println!(
+                    "Skills ({} installed, {} tokens/turn {}):",
+                    rep.skills.len(),
+                    agy_analytics::export::fmt_num(rep.skills_total_est),
+                    if rep.skills_observed_total.is_some() {
+                        "observed total"
+                    } else {
+                        "estimated"
+                    }
+                );
+                for s in rep.skills.iter().take(15) {
+                    let src = s.plugin_name.as_deref().unwrap_or(s.source.as_str());
+                    println!(
+                        "  {:<32} [{:<16}] {:>6}/turn  {:>8} all-sess  {:>6} full",
+                        s.name,
+                        src,
+                        agy_analytics::export::fmt_num(s.prompt_tokens_est),
+                        agy_analytics::export::fmt_num(s.all_sessions_tokens_est),
+                        agy_analytics::export::fmt_num(s.full_tokens_est),
+                    );
+                }
+                if !rep.mcp_servers.is_empty() {
+                    println!("\nMCP Servers:");
+                    for m in &rep.mcp_servers {
+                        println!(
+                            "  {:<28} {:>2} tools  {:>7} tok",
+                            m.server,
+                            m.tool_count,
+                            agy_analytics::export::fmt_num(m.schema_tokens)
+                        );
+                    }
+                }
+                if !rep.tools.is_empty() {
+                    println!("\nTop Tools:");
+                    for t in rep.tools.iter().take(12) {
+                        println!(
+                            "  {:<48} {:>7} tok",
+                            t.name,
+                            agy_analytics::export::fmt_num(t.tokens)
+                        );
+                    }
+                }
+            }
         }
         Command::Serve { .. }
         | Command::Mcp
