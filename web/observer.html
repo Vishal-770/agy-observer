@@ -989,6 +989,48 @@ tr.selected-row td {
   background: var(--hover);
 }
 
+th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+th.sortable:hover {
+  color: var(--fg);
+}
+
+.pager-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sess-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sess-detail-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.sess-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
 /* Responsive */
 @media (max-width: 760px) {
   body {
@@ -1281,25 +1323,45 @@ tr.selected-row td {
           </div>
         </div>
       </div>
+      <div class="filter-row" style="margin-bottom:10px">
+        <div id="session-sort-pills" style="display:flex;flex-wrap:wrap;gap:4px">
+          <button class="pill-btn active" data-sort="tokens" type="button">Tokens</button>
+          <button class="pill-btn" data-sort="time" type="button">Recent</button>
+          <button class="pill-btn" data-sort="turns" type="button">Turns</button>
+          <button class="pill-btn" data-sort="hit" type="button">Cache hit %</button>
+        </div>
+        <span class="section-meta" id="sessions-count-meta"></span>
+      </div>
       <div class="tbl-scroll">
         <table>
           <thead>
             <tr>
               <th>Session</th>
               <th>Model</th>
-              <th class="num">Turns</th>
-              <th class="num">Total</th>
-              <th class="num">Hit</th>
+              <th class="num sortable" data-sort-col="time">Last active</th>
+              <th class="num sortable" data-sort-col="turns">Turns</th>
+              <th class="num sortable" data-sort-col="tokens">Total</th>
+              <th class="num sortable" data-sort-col="hit">Hit</th>
             </tr>
           </thead>
           <tbody id="sessions-tbody"></tbody>
         </table>
       </div>
+      <div class="pager-row" id="sessions-pager"></div>
+    </section>
+
+    <section class="section hide" id="sess-detail-card">
+      <div class="sess-detail-head">
+        <span class="sess-detail-title" id="sess-detail-title">Selected session</span>
+        <div class="sess-detail-meta" id="sess-detail-meta"></div>
+      </div>
+      <div class="stat-bar" id="sess-detail-kpis" style="margin-bottom:16px"></div>
+      <div id="sess-detail-ctx"></div>
     </section>
 
     <section class="section hide" id="steps-card">
       <div class="section-head">
-        <span class="section-title">Active session steps</span>
+        <span class="section-title">Session steps</span>
         <span class="section-meta" id="steps-meta"></span>
       </div>
       <div class="tbl-scroll">
@@ -1317,6 +1379,7 @@ tr.selected-row td {
           <tbody id="steps-tbody"></tbody>
         </table>
       </div>
+      <div class="pager-row" id="steps-pager"></div>
     </section>
 
     <section class="section hide" id="msg-ctx-card">
@@ -1382,6 +1445,10 @@ tr.selected-row td {
     view: 'overview',
     skillSource: 'all',
     skillQuery: '',
+    sessionSort: 'tokens',
+    sessionSortDir: 'desc',
+    sessionsLimit: 40,
+    stepsLimit: 30,
     period: 'all',
     metric: 'total',
     query: '',
@@ -1639,32 +1706,6 @@ tr.selected-row td {
     hGrid.innerHTML = hHtml;
   }
 
-  function renderSteps(snap) {
-    const card = el('steps-card');
-    if (!state.steps.length) {
-      card.classList.add('hide');
-      return;
-    }
-    card.classList.remove('hide');
-    const idShort = snap.activeConversationId ? snap.activeConversationId.slice(0, 8) + ' · ' : '';
-    el('steps-meta').textContent = idShort + state.steps.length + (state.steps.length === 1 ? ' step' : ' steps');
-    const recent = state.steps.slice(-30).reverse();
-    let prevModel = null;
-    el('steps-tbody').innerHTML = recent.map((s) => {
-      const model = s.model || '-';
-      const repeated = prevModel === model;
-      prevModel = model;
-      return '<tr>' +
-        '<td class="step-idx">' + esc(s.step_index) + '</td>' +
-        '<td class="trunc model-col' + (repeated ? ' model-repeat' : '') + '">' + esc(model) + '</td>' +
-        '<td class="num">' + fmtNum(s.new_input_tokens) + '</td>' +
-        '<td class="num">' + fmtNum(s.cache_read_tokens) + '</td>' +
-        '<td class="num">' + fmtNum(s.thinking_tokens) + '</td>' +
-        '<td class="num">' + fmtNum(s.total_output_tokens) + '</td>' +
-        '</tr>';
-    }).join('');
-  }
-
   function renderModels(snap) {
     const rows = (snap && snap.models) || [];
     el('models-meta').textContent = rows.length + (rows.length === 1 ? ' model' : ' models');
@@ -1864,22 +1905,150 @@ tr.selected-row td {
       : '<tr><td colspan="2" class="empty-msg">No system prompt breakdown yet</td></tr>';
   }
 
-  function renderSessions(snap) {
-    const rows = (snap && snap.sessions) || [];
-    const subCount = (snap && snap.subagentNodeCount) || 0;
-    el('subagents-meta').textContent = subCount + (subCount === 1 ? ' subagent' : ' subagents');
-    if (!rows.length) {
-      el('sessions-tbody').innerHTML = '<tr><td colspan="5" class="empty-msg">No matching sessions</td></tr>';
+  function fmtAgo(ms) {
+    if (!ms) return '-';
+    const diff = Date.now() - ms;
+    if (diff < 60000) return 'just now';
+    if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+    if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+    const d = Math.floor(diff / 86400000);
+    if (d < 30) return d + 'd ago';
+    return new Date(ms).toLocaleDateString();
+  }
+
+  function renderSessionDetail(snap) {
+    const card = el('sess-detail-card');
+    const s = snap && snap.activeSessionSummary;
+    if (!s) {
+      card.classList.add('hide');
       return;
     }
-    el('sessions-tbody').innerHTML = rows.slice(0, 40).map((s) => {
+    card.classList.remove('hide');
+    const t = s.totals || {};
+    const tot = (t.new_input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_creation_tokens || 0) + (t.total_output_tokens || 0);
+    el('sess-detail-title').textContent = s.title || s.conversation_id.slice(0, 8);
+    const metaParts = [];
+    if (s.dominant_model) metaParts.push('<span class="src-badge">' + esc(s.dominant_model) + '</span>');
+    if (s.project_name) metaParts.push('<span class="src-badge">' + esc(s.project_name) + '</span>');
+    if (Array.isArray(s.client_surfaces) && s.client_surfaces.length) metaParts.push('<span class="src-badge">' + esc(s.client_surfaces.join(', ')) + '</span>');
+    if (s.agent_name) metaParts.push('<span class="src-badge">subagent: ' + esc(s.agent_name) + '</span>');
+    if (s.checkpoints) metaParts.push('<span>' + s.checkpoints + ' checkpoints</span>');
+    if (s.last_activity_at) metaParts.push('<span>' + esc(fmtAgo(s.last_activity_at)) + '</span>');
+    el('sess-detail-meta').innerHTML = metaParts.join('');
+
+    const hitStr = s.cache_hit_pct != null ? s.cache_hit_pct.toFixed(1) + '%' : '-';
+    el('sess-detail-kpis').innerHTML = [
+      ['Total tokens', fmtNum(tot), fmtNum(s.turns) + ' turns'],
+      ['New input', fmtNum(t.new_input_tokens || 0), 'fresh prompt'],
+      ['Cache read', fmtNum(t.cache_read_tokens || 0), 'reused prompt'],
+      ['Output', fmtNum(t.total_output_tokens || 0), 'cand + think'],
+      ['Thinking', fmtNum(t.thinking_tokens || 0), 'reasoning f9'],
+      ['Cache hit', hitStr, 'prompt efficiency'],
+    ].map(([l, v, sub]) =>
+      '<div class="stat-item"><div class="stat-label">' + esc(l) +
+      '</div><div class="stat-value">' + esc(v) +
+      '</div><div class="stat-sub">' + esc(sub) + '</div></div>'
+    ).join('');
+
+    const parts = [
+      ['Cache read', t.cache_read_tokens || 0, 'var(--accent)'],
+      ['New input', t.new_input_tokens || 0, 'var(--accent-3)'],
+      ['Candidate out', t.candidate_tokens || 0, 'var(--fg-sec)'],
+      ['Thinking', t.thinking_tokens || 0, 'var(--warn)'],
+    ].filter((p) => p[1] > 0);
+    const pSum = Math.max(1, parts.reduce((a, p) => a + p[1], 0));
+    const segs = parts.map(([lbl, val, col]) => {
+      const w = (val / pSum) * 100;
+      return '<div class="ctx-seg" style="width:' + w.toFixed(2) + '%;background:' + col + '" title="' + esc(lbl + ': ' + fmtNum(val) + ' (' + w.toFixed(1) + '%)') + '"></div>';
+    }).join('');
+    const leg = parts.map(([lbl, val, col]) => {
+      const w = (val / pSum) * 100;
+      return '<span class="ctx-leg-item"><span class="ctx-dot" style="background:' + col + '"></span><span>' + esc(lbl) + ' ' + fmtNum(val) + ' (' + w.toFixed(1) + '%)</span></span>';
+    }).join('');
+
+    let liveCtxHtml = '';
+    const ctx = snap.contextReport && snap.contextReport.context;
+    if (ctx && ctx.cascade_id === s.conversation_id && ctx.max_context_tokens) {
+      const usedPct = ((ctx.total_tokens / ctx.max_context_tokens) * 100).toFixed(1);
+      liveCtxHtml = '<div style="margin-top:10px;font-size:12px;color:var(--fg-sec)">Live context window: <strong style="color:var(--fg)">' +
+        fmtNum(ctx.total_tokens) + '</strong> / ' + fmtNum(ctx.max_context_tokens) + ' (' + usedPct + '%)</div>';
+    }
+    el('sess-detail-ctx').innerHTML = '<div class="ctx-stack">' + segs + '</div><div class="ctx-legend">' + leg + '</div>' + liveCtxHtml;
+  }
+
+  function renderSteps(snap) {
+    const card = el('steps-card');
+    if (!state.steps.length) {
+      card.classList.add('hide');
+      return;
+    }
+    card.classList.remove('hide');
+    const total = state.steps.length;
+    const shown = Math.min(total, state.stepsLimit);
+    el('steps-meta').textContent = (snap.activeConversationId ? snap.activeConversationId.slice(0, 8) + ' · ' : '') +
+      shown + ' of ' + total + ' steps';
+    el('steps-tbody').innerHTML = state.steps.slice(-shown).reverse().map((s) =>
+      '<tr>' +
+        '<td class="mono">' + esc(s.step_index) + '</td>' +
+        '<td class="trunc model-col">' + esc(s.model || '-') + '</td>' +
+        '<td class="num">' + fmtNum(s.new_input_tokens) + '</td>' +
+        '<td class="num">' + fmtNum(s.cache_read_tokens) + '</td>' +
+        '<td class="num">' + fmtNum(s.thinking_tokens) + '</td>' +
+        '<td class="num">' + fmtNum(s.total_output_tokens) + '</td>' +
+      '</tr>'
+    ).join('');
+    const pager = el('steps-pager');
+    if (total > shown) {
+      pager.innerHTML = '<span class="section-meta">Showing latest ' + shown + ' of ' + total + '</span>' +
+        '<div style="display:flex;gap:6px">' +
+          '<button class="btn" id="btn-steps-more" type="button">Show 50 more</button>' +
+          '<button class="btn" id="btn-steps-all" type="button">Show all (' + total + ')</button>' +
+        '</div>';
+      el('btn-steps-more').onclick = () => { state.stepsLimit += 50; renderSteps(snap); };
+      el('btn-steps-all').onclick = () => { state.stepsLimit = total; renderSteps(snap); };
+    } else if (total > 30) {
+      pager.innerHTML = '<span class="section-meta">Showing all ' + total + ' steps</span>' +
+        '<button class="btn" id="btn-steps-less" type="button">Collapse</button>';
+      el('btn-steps-less').onclick = () => { state.stepsLimit = 30; renderSteps(snap); };
+    } else {
+      pager.innerHTML = '';
+    }
+  }
+
+  function renderSessions(snap) {
+    const raw = ((snap && snap.sessions) || []).slice();
+    const subCount = (snap && snap.subagentNodeCount) || 0;
+    el('subagents-meta').textContent = subCount + (subCount === 1 ? ' subagent' : ' subagents');
+
+    const totalTok = (s) => {
       const t = s.totals || {};
-      const tot = (t.new_input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_creation_tokens || 0) + (t.total_output_tokens || 0);
+      return (t.new_input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_creation_tokens || 0) + (t.total_output_tokens || 0);
+    };
+    const keyVal = (s) => {
+      if (state.sessionSort === 'time') return s.last_activity_at || 0;
+      if (state.sessionSort === 'turns') return s.turns || 0;
+      if (state.sessionSort === 'hit') return s.cache_hit_pct != null ? s.cache_hit_pct : -1;
+      return totalTok(s);
+    };
+    const mul = state.sessionSortDir === 'asc' ? 1 : -1;
+    raw.sort((a, b) => (keyVal(a) - keyVal(b)) * mul);
+
+    el('sessions-count-meta').textContent = raw.length + ' sessions';
+    if (!raw.length) {
+      el('sessions-tbody').innerHTML = '<tr><td colspan="6" class="empty-msg">No matching sessions</td></tr>';
+      el('sessions-pager').innerHTML = '';
+      return;
+    }
+
+    const shown = Math.min(raw.length, state.sessionsLimit);
+    el('sessions-tbody').innerHTML = raw.slice(0, shown).map((s) => {
+      const tot = totalTok(s);
       const label = s.title || (s.conversation_id ? s.conversation_id.slice(0, 8) : 'Untitled');
       const sel = state.conversationId === s.conversation_id ? ' selected-row' : '';
       return '<tr class="clickable' + sel + '" data-conv="' + esc(s.conversation_id) + '">' +
         '<td class="trunc" title="' + esc(s.conversation_id) + '">' + esc(label) + '</td>' +
         '<td class="trunc model-col">' + esc(s.dominant_model || '-') + '</td>' +
+        '<td class="num">' + esc(fmtAgo(s.last_activity_at)) + '</td>' +
         '<td class="num">' + fmtNum(s.turns) + '</td>' +
         '<td class="num">' + fmtNum(tot) + '</td>' +
         '<td class="num">' + (s.cache_hit_pct != null ? s.cache_hit_pct.toFixed(1) + '%' : '-') + '</td>' +
@@ -1889,9 +2058,29 @@ tr.selected-row td {
       tr.onclick = () => {
         state.conversationId = tr.dataset.conv;
         state.stepRevision = '';
+        state.stepsLimit = 30;
         refreshNow(false);
+        const dc = el('sess-detail-card');
+        if (dc) dc.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       };
     });
+
+    const pager = el('sessions-pager');
+    if (raw.length > shown) {
+      pager.innerHTML = '<span class="section-meta">Showing ' + shown + ' of ' + raw.length + '</span>' +
+        '<div style="display:flex;gap:6px">' +
+          '<button class="btn" id="btn-sess-more" type="button">Show 40 more</button>' +
+          '<button class="btn" id="btn-sess-all" type="button">Show all (' + raw.length + ')</button>' +
+        '</div>';
+      el('btn-sess-more').onclick = () => { state.sessionsLimit += 40; renderSessions(snap); };
+      el('btn-sess-all').onclick = () => { state.sessionsLimit = raw.length; renderSessions(snap); };
+    } else if (raw.length > 40) {
+      pager.innerHTML = '<span class="section-meta">Showing all ' + raw.length + ' sessions</span>' +
+        '<button class="btn" id="btn-sess-less" type="button">Collapse to 40</button>';
+      el('btn-sess-less').onclick = () => { state.sessionsLimit = 40; renderSessions(snap); };
+    } else {
+      pager.innerHTML = '';
+    }
   }
 
   function renderTips(snap) {
@@ -1918,6 +2107,7 @@ tr.selected-row td {
     renderKpis(snap.kpi);
     renderQuota(snap);
     renderContextOverview(snap);
+    renderSessionDetail(snap);
     renderHeatmap(snap);
     renderSteps(snap);
     renderModels(snap);
@@ -2080,6 +2270,26 @@ tr.selected-row td {
     state.skillQuery = e.target.value;
     if (state.latestSnapshot) renderSkillsPanel(state.latestSnapshot);
   };
+
+  function setSessionSort(col) {
+    if (state.sessionSort === col) {
+      state.sessionSortDir = state.sessionSortDir === 'desc' ? 'asc' : 'desc';
+    } else {
+      state.sessionSort = col;
+      state.sessionSortDir = 'desc';
+    }
+    el('session-sort-pills').querySelectorAll('.pill-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.sort === col);
+    });
+    if (state.latestSnapshot) renderSessions(state.latestSnapshot);
+  }
+
+  el('session-sort-pills').querySelectorAll('.pill-btn').forEach((btn) => {
+    btn.onclick = () => setSessionSort(btn.dataset.sort);
+  });
+  document.querySelectorAll('th[data-sort-col]').forEach((th) => {
+    th.onclick = () => setSessionSort(th.dataset.sortCol);
+  });
 
   // UI event wiring
   el('period-pills').querySelectorAll('.tab').forEach((btn) => {
