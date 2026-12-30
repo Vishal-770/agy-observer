@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "agy-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[[bin]]
+name = "agy-observer-desktop"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+agy-analytics = { path = "../agy-analytics" }
+agy-core = { path = "../agy-core" }
+agy-rpc = { path = "../agy-rpc" }
+agy-sidecar = { path = "../agy-sidecar" }
+agy-store = { path = "../agy-store" }
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+gpui-kit = { version = "1.2.0", default-features = false, features = ["gpui-pre", "component", "assets", "web-threads"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

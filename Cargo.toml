@@ -11,6 +11,9 @@ members = [
     "crates/agy-mcp",
     "crates/agy-cli",
 ]
+exclude = [
+    "crates/agy-desktop",
+]
 
 [workspace.package]
 edition = "2024"
