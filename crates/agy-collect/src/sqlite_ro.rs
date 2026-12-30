@@ -50,11 +50,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn opens_paths_with_hash_question_percent_and_spaces_readonly() {
+    fn formats_unix_and_windows_readonly_uris() {
+        let unix = sqlite_readonly_uri(Path::new("/tmp/dir #1 ? 50%/test.db"));
+        assert_eq!(unix, "file:///tmp/dir%20%231%20%3F%2050%25/test.db?mode=ro");
+
+        let win = sqlite_readonly_uri(Path::new(r"C:\Users\alice\dir #1 50%\test.db"));
+        assert_eq!(
+            win,
+            "file:///C:/Users/alice/dir%20%231%2050%25/test.db?mode=ro"
+        );
+    }
+
+    #[test]
+    fn opens_paths_with_special_chars_readonly() {
         let dir = tempfile::tempdir().unwrap();
-        let weird = dir.path().join("dir #1 ? 50% ok");
+        // NTFS forbids `?` in filenames, while Unix allows it.
+        #[cfg(windows)]
+        let (dir_name, file_name) = ("dir #1 50% ok", "test #2.db");
+        #[cfg(not(windows))]
+        let (dir_name, file_name) = ("dir #1 ? 50% ok", "test #2?.db");
+
+        let weird = dir.path().join(dir_name);
         std::fs::create_dir_all(&weird).unwrap();
-        let db = weird.join("test #2?.db");
+        let db = weird.join(file_name);
 
         {
             let rw = Connection::open(&db).unwrap();
