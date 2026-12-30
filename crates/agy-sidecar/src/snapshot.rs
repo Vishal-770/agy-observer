@@ -251,13 +251,109 @@ pub fn build_dashboard_snapshot(
             .collect();
     }
 
-    let live_context = if let Some(cid) = active_conv_id.as_deref() {
+    let (live_context, rpc_turn_usage) = if let Some(cid) = active_conv_id.as_deref() {
         let eps = discover_default_endpoints();
         LsClient::connect_first_alive(&eps)
-            .and_then(|client| client.get_context_breakdown(cid).ok().flatten())
+            .and_then(|client| client.get_context_and_turn_usage(cid).ok())
+            .unwrap_or((None, Vec::new()))
     } else {
-        None
+        (None, Vec::new())
     };
+
+    // Enrich legacy `.pb` sessions (0 observed tokens locally) with exact observed LS RPC usage.
+    let local_has_tokens = curr_steps.iter().any(|st| {
+        st.new_input_tokens.unwrap_or(0) > 0
+            || st.cache_read_tokens.unwrap_or(0) > 0
+            || st.total_output_tokens.unwrap_or(0) > 0
+    });
+    if !local_has_tokens && !rpc_turn_usage.is_empty() {
+        let mut model_counts: std::collections::HashMap<String, usize> =
+            std::collections::HashMap::new();
+        let mut new_in: i64 = 0;
+        let mut cache_r: i64 = 0;
+        let mut think: i64 = 0;
+        let mut cand: i64 = 0;
+        let mut out_tot: i64 = 0;
+
+        let enum_map = store.load_enum_map().unwrap_or_default();
+        let mut enriched: Vec<StepItem> = Vec::with_capacity(rpc_turn_usage.len());
+        for u in rpc_turn_usage {
+            let model_norm = u.model_raw.as_deref().map(|raw| {
+                if let Some(enum_id) = agy_core::model::parse_model_enum_str(raw) {
+                    enum_map
+                        .get(&enum_id)
+                        .cloned()
+                        .unwrap_or_else(|| agy_core::model::format_unknown_enum(enum_id))
+                } else {
+                    agy_core::model::normalize_model_slug(raw)
+                }
+            });
+            if let Some(m) = &model_norm {
+                *model_counts.entry(m.clone()).or_insert(0) += 1;
+            }
+            let inp = u.input_tokens.map(|v| v.max(0) as u64);
+            let cac = u.cache_read_tokens.map(|v| v.max(0) as u64);
+            let thk = u.thinking_tokens.map(|v| v.max(0) as u64);
+            let cnd = u.candidate_tokens.map(|v| v.max(0) as u64);
+            let out = u
+                .output_tokens
+                .map(|v| v.max(0) as u64)
+                .or_else(|| match (thk, cnd) {
+                    (Some(a), Some(b)) => Some(a + b),
+                    (a, b) => a.or(b),
+                });
+
+            new_in += inp.unwrap_or(0) as i64;
+            cache_r += cac.unwrap_or(0) as i64;
+            think += thk.unwrap_or(0) as i64;
+            cand += cnd.unwrap_or(0) as i64;
+            out_tot += out.unwrap_or(0) as i64;
+
+            enriched.push(StepItem {
+                step_index: u.step_index,
+                timestamp_ms: None,
+                model: model_norm,
+                new_input_tokens: inp,
+                cache_read_tokens: cac,
+                thinking_tokens: thk,
+                candidate_tokens: cnd,
+                total_output_tokens: out,
+                is_checkpoint: false,
+                measurement_kind: "observed".to_string(),
+            });
+        }
+        curr_steps = enriched;
+
+        let dominant_model = model_counts
+            .into_iter()
+            .max_by_key(|(_, c)| *c)
+            .map(|(m, _)| m);
+        let denom = new_in + cache_r;
+        let cache_hit_pct = if denom > 0 {
+            Some((cache_r as f64 / denom as f64) * 100.0)
+        } else {
+            None
+        };
+        if let Some(summary_val) = active_session_summary.as_mut()
+            && let Some(obj) = summary_val.as_object_mut()
+        {
+            obj.insert("turns".to_string(), json!(curr_steps.len()));
+            obj.insert("dominant_model".to_string(), json!(dominant_model));
+            obj.insert("cache_hit_pct".to_string(), json!(cache_hit_pct));
+            obj.insert(
+                "totals".to_string(),
+                json!({
+                    "new_input_tokens": new_in,
+                    "cache_read_tokens": cache_r,
+                    "cache_creation_tokens": 0,
+                    "thinking_tokens": think,
+                    "candidate_tokens": cand,
+                    "total_output_tokens": out_tot,
+                }),
+            );
+        }
+    }
+
     let context_report = build_skills_and_tools_report(None, live_context, kpi.turns);
 
     let new_rev = hash_steps_revision(&curr_steps);

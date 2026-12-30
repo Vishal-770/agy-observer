@@ -314,6 +314,17 @@ impl LsClient {
     /// turn-by-turn context growth series for `cascade_id` via
     /// `GetCascadeTrajectoryGeneratorMetadata` (with `includeMessages: false`).
     pub fn get_context_breakdown(&self, cascade_id: &str) -> Result<Option<ContextBreakdown>> {
+        let (ctx, _) = self.get_context_and_turn_usage(cascade_id)?;
+        Ok(ctx)
+    }
+
+    /// Fetches both the live context window breakdown and per-turn observed token usage
+    /// in a single `GetCascadeTrajectoryGeneratorMetadata` call. Useful for recovering exact
+    /// token counts on legacy `.pb` conversations that have no local SQLite `UsageMetadata`.
+    pub fn get_context_and_turn_usage(
+        &self,
+        cascade_id: &str,
+    ) -> Result<(Option<ContextBreakdown>, Vec<TurnUsageSample>)> {
         let body = serde_json::json!({
             "cascadeId": cascade_id,
             "generatorMetadataOffset": 0,
@@ -331,11 +342,34 @@ impl LsClient {
 
         let mut growth: Vec<ContextGrowthPoint> = Vec::new();
         let mut latest_tb: Option<LatestBreakdown> = None;
+        let mut turn_usage: Vec<TurnUsageSample> = Vec::new();
 
         for (idx, gm) in resp.generator_metadata.into_iter().enumerate() {
-            let Some(cwm) = gm
-                .chat_model
-                .and_then(|cm| cm.chat_start_metadata)
+            let step_index = gm.step_indices.first().copied().unwrap_or(idx as i64);
+            let Some(cm) = gm.chat_model else {
+                continue;
+            };
+
+            if let Some(u) = cm.usage {
+                let model_raw = cm
+                    .response_model
+                    .filter(|s| !s.trim().is_empty())
+                    .or(u.model)
+                    .or(cm.model)
+                    .filter(|s| !s.trim().is_empty());
+                turn_usage.push(TurnUsageSample {
+                    step_index,
+                    model_raw,
+                    input_tokens: u.input_tokens,
+                    cache_read_tokens: u.cache_read_tokens,
+                    output_tokens: u.output_tokens,
+                    thinking_tokens: u.thinking_output_tokens,
+                    candidate_tokens: u.response_output_tokens,
+                });
+            }
+
+            let Some(cwm) = cm
+                .chat_start_metadata
                 .and_then(|csm| csm.context_window_metadata)
             else {
                 continue;
@@ -373,7 +407,7 @@ impl LsClient {
             tb,
         }) = latest_tb
         else {
-            return Ok(None);
+            return Ok((None, turn_usage));
         };
 
         let mut groups: Vec<ContextGroup> = tb
@@ -418,15 +452,18 @@ impl LsClient {
             growth = sampled;
         }
 
-        Ok(Some(ContextBreakdown {
-            cascade_id: cascade_id.to_string(),
-            total_tokens,
-            max_context_tokens,
-            estimated_tokens_used,
-            truncation_reason,
-            groups,
-            growth,
-        }))
+        Ok((
+            Some(ContextBreakdown {
+                cascade_id: cascade_id.to_string(),
+                total_tokens,
+                max_context_tokens,
+                estimated_tokens_used,
+                truncation_reason,
+                groups,
+                growth,
+            }),
+            turn_usage,
+        ))
     }
 }
 
@@ -468,16 +505,71 @@ struct GetGeneratorMetadataResp {
     generator_metadata: Vec<GeneratorMetadataDto>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TurnUsageSample {
+    pub step_index: i64,
+    pub model_raw: Option<String>,
+    pub input_tokens: Option<i64>,
+    pub cache_read_tokens: Option<i64>,
+    pub output_tokens: Option<i64>,
+    pub thinking_tokens: Option<i64>,
+    pub candidate_tokens: Option<i64>,
+}
+
 #[derive(Debug, Default, Deserialize)]
 struct GeneratorMetadataDto {
     #[serde(default, rename = "chatModel")]
     chat_model: Option<ChatModelDto>,
+    #[serde(default, rename = "stepIndices")]
+    step_indices: Vec<i64>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 struct ChatModelDto {
     #[serde(default, rename = "chatStartMetadata")]
     chat_start_metadata: Option<ChatStartMetadataDto>,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default, rename = "responseModel")]
+    response_model: Option<String>,
+    #[serde(default)]
+    usage: Option<UsageDto>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct UsageDto {
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(
+        default,
+        rename = "inputTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    input_tokens: Option<i64>,
+    #[serde(
+        default,
+        rename = "cacheReadTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    cache_read_tokens: Option<i64>,
+    #[serde(
+        default,
+        rename = "outputTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    output_tokens: Option<i64>,
+    #[serde(
+        default,
+        rename = "thinkingOutputTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    thinking_output_tokens: Option<i64>,
+    #[serde(
+        default,
+        rename = "responseOutputTokens",
+        deserialize_with = "deserialize_opt_i64_str_or_num"
+    )]
+    response_output_tokens: Option<i64>,
 }
 
 #[derive(Debug, Default, Deserialize)]
