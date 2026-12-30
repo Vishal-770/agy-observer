@@ -1479,6 +1479,98 @@ th.sortable:hover {
       <div class="step-chart-wrap" id="sess-chart-body"></div>
     </section>
 
+    <section class="section hide" id="sess-breakdown-card">
+      <div class="section-head">
+        <span class="section-title">Context distribution in this session</span>
+        <span class="section-meta" id="sess-breakdown-meta"></span>
+      </div>
+      <div id="sess-breakdown-body"></div>
+    </section>
+
+    <section class="section hide" id="sess-plugins-card">
+      <div class="section-head">
+        <span class="section-title">Plugins in this session</span>
+        <span class="section-meta" id="sess-plugins-meta"></span>
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Plugin</th>
+              <th class="num">Skills</th>
+              <th class="num">Skills / turn</th>
+              <th class="num">MCP / turn</th>
+              <th class="num">Total / turn</th>
+              <th class="num">Session (est.)</th>
+            </tr>
+          </thead>
+          <tbody id="sess-plugins-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section hide" id="sess-mcp-card">
+      <div class="section-head">
+        <span class="section-title">MCP tools in this session</span>
+        <span class="section-meta" id="sess-mcp-meta"></span>
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>MCP Server</th>
+              <th class="num">Tools</th>
+              <th class="num">Schema / turn</th>
+              <th class="num">Session (est.)</th>
+            </tr>
+          </thead>
+          <tbody id="sess-mcp-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section hide" id="sess-skills-card">
+      <div class="section-head">
+        <span class="section-title">Skills in this session</span>
+        <span class="section-meta" id="sess-skills-meta"></span>
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Skill</th>
+              <th>Source</th>
+              <th class="num">Per turn (est.)</th>
+              <th class="num">Session (est.)</th>
+              <th class="num">Share</th>
+            </tr>
+          </thead>
+          <tbody id="sess-skills-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager-row" id="sess-skills-pager"></div>
+    </section>
+
+    <section class="section hide" id="sess-tools-card">
+      <div class="section-head">
+        <span class="section-title">Loaded tools in this session</span>
+        <span class="section-meta" id="sess-tools-meta"></span>
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Tool</th>
+              <th class="num">Tokens / turn</th>
+              <th class="num">Session (est.)</th>
+            </tr>
+          </thead>
+          <tbody id="sess-tools-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager-row" id="sess-tools-pager"></div>
+    </section>
+
     <section class="section hide" id="sess-models-card">
       <div class="section-head">
         <span class="section-title">Models in this session</span>
@@ -1600,6 +1692,8 @@ th.sortable:hover {
     sessionsLimit: 40,
     stepsLimit: 30,
     stepsOrder: 'desc',
+    sessSkillsAll: false,
+    sessToolsAll: false,
     period: 'all',
     metric: 'total',
     query: '',
@@ -2091,6 +2185,11 @@ th.sortable:hover {
       el('sess-detail-ctx').innerHTML = '';
       el('sess-chart-card').classList.add('hide');
       el('sess-models-card').classList.add('hide');
+      el('sess-breakdown-card').classList.add('hide');
+      el('sess-plugins-card').classList.add('hide');
+      el('sess-mcp-card').classList.add('hide');
+      el('sess-skills-card').classList.add('hide');
+      el('sess-tools-card').classList.add('hide');
       return;
     }
 
@@ -2212,6 +2311,120 @@ th.sortable:hover {
       }).join('');
     } else {
       modelsCard.classList.add('hide');
+    }
+
+    // Per-session context, plugins, MCP, skills, and tools distribution
+    const rep = snap.contextReport;
+    const sessTurns = s.turns || 0;
+    const breakdownCard = el('sess-breakdown-card');
+    if (ctx && ctx.cascade_id === s.conversation_id && Array.isArray(ctx.groups) && ctx.groups.length) {
+      breakdownCard.classList.remove('hide');
+      const gTotal = ctx.total_tokens || ctx.groups.reduce((a, g) => a + (g.tokens || 0), 0);
+      const maxC = ctx.max_context_tokens || 0;
+      el('sess-breakdown-meta').textContent = fmtNum(gTotal) + ' tokens' + (maxC > 0 ? (' · ' + ((gTotal / maxC) * 100).toFixed(1) + '% of ' + fmtNum(maxC)) : '');
+      const palette = ['var(--accent)', 'var(--accent-3)', 'var(--accent-2)', 'var(--fg-sec)', 'var(--fg-muted)', 'var(--warn)', 'var(--accent-1)'];
+      const gSegs = ctx.groups.map((g, i) => {
+        const w = gTotal > 0 ? ((g.tokens || 0) / gTotal) * 100 : 0;
+        return '<div class="ctx-seg" style="width:' + w.toFixed(2) + '%;background:' + palette[i % palette.length] + '" title="' + esc(g.name + ': ' + fmtNum(g.tokens) + ' (' + w.toFixed(1) + '%)') + '"></div>';
+      }).join('');
+      const gLeg = ctx.groups.map((g, i) => {
+        const w = gTotal > 0 ? ((g.tokens || 0) / gTotal) * 100 : 0;
+        return '<span class="ctx-leg-item"><span class="ctx-dot" style="background:' + palette[i % palette.length] + '"></span><span>' + esc(g.name) + ' ' + fmtNum(g.tokens) + ' (' + w.toFixed(1) + '%)</span></span>';
+      }).join('');
+      el('sess-breakdown-body').innerHTML = '<div class="ctx-stack">' + gSegs + '</div><div class="ctx-legend">' + gLeg + '</div>';
+    } else {
+      breakdownCard.classList.add('hide');
+    }
+
+    const plugins = (rep && rep.plugins) || [];
+    const pluginsCard = el('sess-plugins-card');
+    if (plugins.length) {
+      pluginsCard.classList.remove('hide');
+      el('sess-plugins-meta').textContent = plugins.length + ' plugins · ' + fmtNum(sessTurns) + ' turns basis';
+      el('sess-plugins-tbody').innerHTML = plugins.map((p) => {
+        const sEst = (p.total_per_turn || 0) * sessTurns;
+        return '<tr>' +
+          '<td class="trunc">' + esc(p.plugin) + '</td>' +
+          '<td class="num">' + p.skill_count + '</td>' +
+          '<td class="num">' + fmtNum(p.skill_tokens_est) + '</td>' +
+          '<td class="num">' + fmtNum(p.mcp_tokens) + '</td>' +
+          '<td class="num">' + fmtNum(p.total_per_turn) + '</td>' +
+          '<td class="num">' + fmtNum(sEst) + '</td>' +
+          '</tr>';
+      }).join('');
+    } else {
+      pluginsCard.classList.add('hide');
+    }
+
+    const mcps = (rep && rep.mcp_servers) || [];
+    const mcpCard = el('sess-mcp-card');
+    if (mcps.length) {
+      mcpCard.classList.remove('hide');
+      el('sess-mcp-meta').textContent = mcps.length + ' servers · index ' + fmtNum(rep.mcp_index_tokens || 0) + ' tok';
+      el('sess-mcp-tbody').innerHTML = mcps.map((m) =>
+        '<tr>' +
+          '<td class="trunc">' + esc(m.server) + '</td>' +
+          '<td class="num">' + m.tool_count + '</td>' +
+          '<td class="num">' + fmtNum(m.schema_tokens) + '</td>' +
+          '<td class="num">' + fmtNum((m.schema_tokens || 0) * sessTurns) + '</td>' +
+          '</tr>'
+      ).join('');
+    } else {
+      mcpCard.classList.add('hide');
+    }
+
+    const skills = (rep && rep.skills) || [];
+    const skillsCard = el('sess-skills-card');
+    if (skills.length) {
+      skillsCard.classList.remove('hide');
+      const sLim = state.sessSkillsAll ? skills.length : Math.min(skills.length, 15);
+      el('sess-skills-meta').textContent = sLim + ' of ' + skills.length + ' · ' + fmtNum(rep.skills_total_est || 0) + ' / turn est.';
+      el('sess-skills-tbody').innerHTML = skills.slice(0, sLim).map((sk) => {
+        const srcLabel = sk.plugin_name ? ('plugin: ' + sk.plugin_name) : sk.source;
+        const sEst = (sk.prompt_tokens_est || 0) * sessTurns;
+        return '<tr>' +
+          '<td class="trunc">' + esc(sk.name) + '</td>' +
+          '<td><span class="src-badge">' + esc(srcLabel) + '</span></td>' +
+          '<td class="num">' + fmtNum(sk.prompt_tokens_est) + '</td>' +
+          '<td class="num">' + fmtNum(sEst) + '</td>' +
+          '<td class="num">' + (sk.share_pct != null ? sk.share_pct.toFixed(1) + '%' : '-') + '</td>' +
+          '</tr>';
+      }).join('');
+      const sp = el('sess-skills-pager');
+      if (skills.length > 15) {
+        sp.innerHTML = '<span class="section-meta">' + (state.sessSkillsAll ? 'Showing all ' : 'Showing top 15 of ') + skills.length + ' skills</span>' +
+          '<button class="btn" id="btn-sess-skills-toggle" type="button">' + (state.sessSkillsAll ? 'Collapse' : 'Show all (' + skills.length + ')') + '</button>';
+        el('btn-sess-skills-toggle').onclick = () => { state.sessSkillsAll = !state.sessSkillsAll; renderSessionDetail(snap); };
+      } else {
+        sp.innerHTML = '';
+      }
+    } else {
+      skillsCard.classList.add('hide');
+    }
+
+    const tools = (rep && rep.tools) || [];
+    const toolsCard = el('sess-tools-card');
+    if (tools.length) {
+      toolsCard.classList.remove('hide');
+      const tLim = state.sessToolsAll ? tools.length : Math.min(tools.length, 15);
+      el('sess-tools-meta').textContent = tLim + ' of ' + tools.length + ' · ' + fmtNum(rep.tools_total || 0) + ' tok / turn';
+      el('sess-tools-tbody').innerHTML = tools.slice(0, tLim).map((tl) =>
+        '<tr>' +
+          '<td class="trunc">' + esc(tl.name) + '</td>' +
+          '<td class="num">' + fmtNum(tl.tokens) + '</td>' +
+          '<td class="num">' + fmtNum((tl.tokens || 0) * sessTurns) + '</td>' +
+          '</tr>'
+      ).join('');
+      const tp = el('sess-tools-pager');
+      if (tools.length > 15) {
+        tp.innerHTML = '<span class="section-meta">' + (state.sessToolsAll ? 'Showing all ' : 'Showing top 15 of ') + tools.length + ' tools</span>' +
+          '<button class="btn" id="btn-sess-tools-toggle" type="button">' + (state.sessToolsAll ? 'Collapse' : 'Show all (' + tools.length + ')') + '</button>';
+        el('btn-sess-tools-toggle').onclick = () => { state.sessToolsAll = !state.sessToolsAll; renderSessionDetail(snap); };
+      } else {
+        tp.innerHTML = '';
+      }
+    } else {
+      toolsCard.classList.add('hide');
     }
   }
 
