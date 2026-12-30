@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::process::Command;
 use std::time::Duration;
 
 use agy_core::atomic_write_bytes;
@@ -254,8 +255,14 @@ pub fn run_update(check_only: bool, skip_plugin: bool) -> Result<()> {
     replace_binary(&exe_path, &bin_bytes)?;
     println!("Updated {}", exe_path.display());
 
-    if !skip_plugin {
-        plugin_cmd::refresh_installed_plugin_binary(&bin_bytes)?;
+    if !skip_plugin && plugin_cmd::is_plugin_installed() {
+        let status = Command::new(&exe_path)
+            .arg("install-plugin")
+            .status()
+            .context("failed to invoke updated binary for `install-plugin`")?;
+        if !status.success() {
+            bail!("updated binary exited with {status} while refreshing plugin bundle");
+        }
     }
 
     println!("Done! Restart or reload Antigravity if the plugin sidecar is running.");
