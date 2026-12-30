@@ -298,6 +298,13 @@ agy-observer/
 - Compresses plateau series with `round4` + **15-minute heartbeat** inside each boundary-delimited run.
 - Custom synchronized hover crosshair plugin (`afterEvent` + `afterDraw` binary-searching sibling charts within `min(15m, 5% span)`), light/dark toggle, `Window/5h/24h/7d/30d/All` range toggles, `visibilityState`-gated 60s auto-reload.
 
+### 3.6 UI Theme & Anti-Slop Contract (Mandatory Across All Surfaces)
+- **Zero AI-slop styling:** No purple/neon gradients, no glowing cards or drop-shadow halos, no emoji labels, no hardcoded brand palettes (no baked GitHub-dark `#0d1117` or neon `#39d353` / `#d2a8ff` / `#f778ba`).
+- **Antigravity Plugin (Sidecar + MCP App, Phase 5):** Strictly bind to Antigravity's live host CSS tokens (`--color-background-{primary,secondary,tertiary,info,success,warning,danger}`, `--color-text-{primary,secondary,tertiary,info,success,warning,danger}`, `--color-border-{primary,secondary}`, `--color-ring-primary`, `--font-sans`), applied dynamically via `applyHostStyleVariables` and updated live on `onhostcontextchanged`.
+- **Offline HTML (`agy-observer html`):** Use those exact same `--color-*` tokens with neutral `prefers-color-scheme` system fallbacks (`Canvas`, `CanvasText`, `AccentColor` / neutral monochrome surfaces), zero hardcoded neon colors, and initial theme auto-detected from `window.matchMedia('(prefers-color-scheme: light)')`.
+- **Terminal TUI (Phase 4):** Default to the native terminal ANSI palette (`Color::Reset` + standard 16-color slots) so it inherits the user's terminal theme automatically (opt-in named themes only via flag/setting).
+- **GPUI Desktop App (Phase 6):** Follow OS dark/light appearance and Antigravity's active theme tokens cleanly via `gpui-component` theme tokens — zero hardcoded neon/gradient palettes.
+
 ---
 
 ## 4. Resource & Latency Budgets

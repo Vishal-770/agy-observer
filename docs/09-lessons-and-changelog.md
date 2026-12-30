@@ -32,3 +32,10 @@ Persistent log of real bugs caught during implementation/CI, live verification b
 - **[Phase 2 — Done]** Cross-pollinate `transcript.jsonl` `model` slugs onto matching `(conversation_id, step_index)` DB turns with `unknown-model-<enum>` to dynamically learn new model enums across all sessions without hardcoding.
 - **[Phase 2 — Done]** Checkpoint `conversation_summaries.db` via `wal_fingerprint_matches` and skip full `rebuild_rollups()` when `enums_backfilled == 0` (triggers keep `usage_hourly` exact) to push idle warm sync `< 50 ms`.
 - **[Phase 3 — Queued]** Resolve any remaining `unknown-model-<enum>` IDs live from Connect-RPC `GetAvailableModels` & `GetCascadeModelConfigs`.
+
+### UI Theme & Anti-Slop Rule (Phase 2+)
+- All UI surfaces must match the host application's actual colors instead of hardcoded neon/AI-slop palettes:
+  - Plugin Sidecar / MCP App: Antigravity host CSS tokens (`--color-background-*`, `--color-text-*`, `--color-border-*`, `--font-sans`) synced live via `onhostcontextchanged`.
+  - Offline HTML: exact same `--color-*` tokens with neutral OS `prefers-color-scheme` / `AccentColor` fallbacks (`dashboard.html` updated on PR #2).
+  - Terminal TUI: default to native terminal ANSI palette (`Color::Reset` + 16-color slots).
+  - GPUI Desktop: follow OS/host dark-light appearance through `gpui-component` theme tokens.
