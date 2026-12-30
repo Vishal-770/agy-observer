@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target_label: linux-x86_64
+          - os: macos-latest
+            target_label: macos-arm64
+          - os: windows-latest
+            target_label: windows-x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release workspace
+        shell: bash
+        run: |
+          cargo build --workspace --release --locked
+          mkdir -p dist
+          if [ -f target/release/agy-observer ]; then
+            cp target/release/agy-observer "dist/agy-observer-${{ matrix.target_label }}"
+          elif [ -f target/release/agy-observer.exe ]; then
+            cp target/release/agy-observer.exe "dist/agy-observer-${{ matrix.target_label }}.exe"
+          else
+            echo "Library-only release (no agy-observer binary yet)." > "dist/build-${{ matrix.target_label }}.txt"
+          fi
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agy-observer-${{ matrix.target_label }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

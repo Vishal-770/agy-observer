@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: |
+          if [ -f Cargo.toml ]; then
+            cargo fmt --all -- --check
+          else
+            echo "No Cargo.toml on this ref; skipping rustfmt."
+          fi
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Run clippy
+        run: |
+          if [ -f Cargo.toml ]; then
+            cargo clippy --workspace --all-targets --locked -- -D warnings
+          else
+            echo "No Cargo.toml on this ref; skipping clippy."
+          fi
+
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run workspace tests
+        shell: bash
+        run: |
+          if [ -f Cargo.toml ]; then
+            cargo test --workspace --locked
+          else
+            echo "No Cargo.toml on this ref; skipping tests."
+          fi
+
+  safety:
+    name: safety
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify forbid(unsafe_code) and no unsafe blocks
+        run: |
+          if [ ! -f Cargo.toml ]; then
+            echo "No Cargo.toml on this ref; skipping safety check."
+            exit 0
+          fi
+          grep -qE '^\s*unsafe_code\s*=\s*"forbid"' Cargo.toml
+          if [ -d crates ]; then
+            if grep -rnE '\bunsafe\s*(\{|fn\b|impl\b|trait\b)' crates/ --include='*.rs'; then
+              echo "ERROR: unsafe code detected in crates/"
+              exit 1
+            fi
+          fi
+          echo "safety: clean (unsafe_code = forbid, zero unsafe blocks)"
