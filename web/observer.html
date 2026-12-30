@@ -16,7 +16,7 @@
   --line: var(--color-border-primary, color-mix(in oklab, CanvasText 12%, transparent));
   --line-soft: var(--color-border-secondary, color-mix(in oklab, CanvasText 7%, transparent));
   --cell-off: var(--color-background-tertiary, color-mix(in oklab, Canvas 90%, CanvasText 10%));
-  --accent: var(--color-text-info, var(--color-ring-primary, AccentColor));
+  --accent: var(--color-text-success, var(--fg));
   --accent-1: color-mix(in oklab, var(--accent) 28%, var(--cell-off));
   --accent-2: color-mix(in oklab, var(--accent) 52%, var(--cell-off));
   --accent-3: color-mix(in oklab, var(--accent) 78%, var(--cell-off));
@@ -328,7 +328,7 @@ select.text-select option {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(10px, 1fr);
-  grid-template-rows: repeat(7, 13px);
+  grid-template-rows: repeat(7, auto);
   gap: 4px;
   width: 100%;
   min-width: 680px;
@@ -336,8 +336,8 @@ select.text-select option {
 
 .hm-cell {
   width: 100%;
-  height: 13px;
-  border-radius: 3.5px;
+  aspect-ratio: 1 / 1;
+  border-radius: 3px;
   background: var(--cell-off);
   transition: opacity 120ms var(--ease), transform 120ms var(--ease);
 }
@@ -410,10 +410,10 @@ select.text-select option {
 
 .hour-grid {
   display: grid;
-  grid-template-columns: 32px repeat(24, minmax(12px, 1fr));
+  grid-template-columns: 36px repeat(24, 16px);
   gap: 4px;
   align-items: center;
-  min-width: 480px;
+  width: max-content;
 }
 
 .hour-axis {
@@ -427,11 +427,12 @@ select.text-select option {
 .hour-label {
   font-size: 11px;
   color: var(--fg-muted);
-  line-height: 12px;
+  line-height: 16px;
 }
 
 .hour-cell {
-  height: 11px;
+  width: 16px;
+  height: 16px;
   border-radius: 3px;
   background: var(--cell-off);
   transition: opacity 120ms var(--ease);
