@@ -1968,15 +1968,14 @@ th.sortable:hover {
     const totalCumEst = allSkills.reduce((a, s) => a + (s.all_sessions_tokens_est || 0), 0);
 
     el('skills-kpis').innerHTML = [
-      ['Skills / turn', fmtNum(rep.skills_total_est), obs != null ? 'observed RPC total' : 'estimated from disk'],
-      ['All sessions (est.)', fmtNum(totalCumEst), fmtNum(turns) + ' turns basis'],
-      ['Installed skills', String(allSkills.length), 'read-only SKILL.md scan'],
-      ['Plugins tracked', String(plugins.length), 'skills + MCP schemas'],
-      ['Largest skill', topSkill ? topSkill.name : '-', topSkill ? (fmtNum(topSkill.prompt_tokens_est) + ' / turn') : ''],
-    ].map(([l, v, s]) =>
-      '<div class="stat-item"><div class="stat-label">' + esc(l) +
-      '</div><div class="stat-value" title="' + esc(v) + '">' + esc(v) +
-      '</div><div class="stat-sub">' + esc(s) + '</div></div>'
+      [fmtNum(rep.skills_total_est), obs != null ? 'Skills / turn' : 'Skills / turn (est.)'],
+      [fmtNum(totalCumEst), 'All sessions (est.)'],
+      [String(allSkills.length), 'Installed skills'],
+      [String(plugins.length), 'Plugins tracked'],
+      [topSkill ? (fmtNum(topSkill.prompt_tokens_est) + ' / turn') : '-', 'Largest skill'],
+    ].map(([v, l]) =>
+      '<div class="stat-item"><div class="stat-val" title="' + esc(v) + '">' + esc(v) +
+      '</div><div class="stat-label">' + esc(l) + '</div></div>'
     ).join('');
 
     const q = (state.skillQuery || '').trim().toLowerCase();
@@ -2105,21 +2104,21 @@ th.sortable:hover {
     if (Array.isArray(s.client_surfaces) && s.client_surfaces.length) metaParts.push('<span class="src-badge">' + esc(s.client_surfaces.join(', ')) + '</span>');
     if (s.agent_name) metaParts.push('<span class="src-badge">subagent: ' + esc(s.agent_name) + '</span>');
     if (s.checkpoints) metaParts.push('<span>' + s.checkpoints + ' checkpoints</span>');
+    metaParts.push('<span>' + fmtNum(s.turns) + ' turns · ~' + fmtNum(avgPerTurn) + '/turn</span>');
     if (s.last_activity_at) metaParts.push('<span>' + esc(fmtAgo(s.last_activity_at)) + '</span>');
     el('sess-detail-meta').innerHTML = metaParts.join('');
 
     const hitStr = s.cache_hit_pct != null ? s.cache_hit_pct.toFixed(1) + '%' : '-';
     el('sess-detail-kpis').innerHTML = [
-      ['Total tokens', fmtNum(tot), fmtNum(s.turns) + ' turns · ~' + fmtNum(avgPerTurn) + '/turn'],
-      ['New input', fmtNum(t.new_input_tokens || 0), 'fresh prompt'],
-      ['Cache read', fmtNum(t.cache_read_tokens || 0), 'reused prompt'],
-      ['Output', fmtNum(t.total_output_tokens || 0), 'cand + think'],
-      ['Thinking', fmtNum(t.thinking_tokens || 0), 'reasoning f9'],
-      ['Cache hit', hitStr, 'prompt efficiency'],
-    ].map(([l, v, sub]) =>
-      '<div class="stat-item"><div class="stat-label">' + esc(l) +
-      '</div><div class="stat-value">' + esc(v) +
-      '</div><div class="stat-sub">' + esc(sub) + '</div></div>'
+      [fmtNum(tot), 'Total tokens'],
+      [fmtNum(t.new_input_tokens || 0), 'New input'],
+      [fmtNum(t.cache_read_tokens || 0), 'Cache read'],
+      [fmtNum(t.total_output_tokens || 0), 'Output'],
+      [fmtNum(t.thinking_tokens || 0), 'Thinking'],
+      [hitStr, 'Cache hit rate'],
+    ].map(([v, l]) =>
+      '<div class="stat-item"><div class="stat-val">' + esc(v) +
+      '</div><div class="stat-label">' + esc(l) + '</div></div>'
     ).join('');
 
     const parts = [
