@@ -32,6 +32,7 @@ Authoritative reference and build blueprint for **AGY Observer** (`agy-observer`
 | 06 | [06-architecture-and-ui.md](./06-architecture-and-ui.md) | Cargo workspace layout & dependency DAG, complete `observer.db` SQLite DDL, Sidecar/MCP App/CLI/TUI/GPUI/HTML multi-surface design, delta protocol, and performance budgets |
 | 07 | [07-implementation-roadmap.md](./07-implementation-roadmap.md) | Ordered Phases 1–6 with exact crate deliverables, dependencies, resource targets, and exit gates |
 | 08 | [08-testing-and-verification.md](./08-testing-and-verification.md) | Fixture design, protobuf/WAL/dedup/mock-RPC/forecast/UI tests, live read-only validation against `~/.gemini/`, benchmarks, and zero-credential-leak audit |
+| 09 | [09-lessons-and-changelog.md](./09-lessons-and-changelog.md) | Persistent log of bugs caught during build/CI, live verification baselines, and cross-phase follow-up optimizations |
 
 ---
 

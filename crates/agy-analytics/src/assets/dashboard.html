@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AGY Observer — Offline Usage Dashboard</title>
+<style>
+:root {
+  --bg: #0d1117; --card: #161b22; --border: #30363d;
+  --fg: #e6edf3; --muted: #8b949e; --accent: #39d353;
+  --c-in: #58a6ff; --c-cache: #3fb950; --c-out: #d2a8ff; --c-think: #f778ba;
+}
+[data-theme="light"] {
+  --bg: #f6f8fa; --card: #ffffff; --border: #d0d7de;
+  --fg: #1f2328; --muted: #57606a; --accent: #1a7f37;
+  --c-in: #0969da; --c-cache: #1a7f37; --c-out: #8250df; --c-think: #bf3989;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px; background: var(--bg); color: var(--fg); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+h1 { margin: 0; font-size: 20px; }
+.muted { color: var(--muted); font-size: 12px; }
+button { background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.kpi-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+.kpi-sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.hm-scroll { overflow-x: auto; padding-bottom: 4px; }
+.hm-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 13px); gap: 3px; width: max-content; }
+.hm-cell { width: 13px; height: 13px; border-radius: 3px; background: color-mix(in oklab, var(--muted) 14%, transparent); }
+.hm-cell.empty { visibility: hidden; }
+.hour-grid { display: grid; grid-template-columns: 36px repeat(24, minmax(14px, 1fr)); gap: 3px; align-items: center; }
+.hour-cell { height: 16px; border-radius: 3px; background: color-mix(in oklab, var(--muted) 14%, transparent); }
+.chart { width: 100%; height: 180px; display: block; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tip { padding: 8px 10px; border-left: 3px solid var(--accent); background: color-mix(in oklab, var(--accent) 8%, transparent); border-radius: 4px; margin-top: 8px; }
+#tooltip { position: fixed; pointer-events: none; background: #000d; color: #fff; padding: 6px 9px; border-radius: 6px; font-size: 12px; display: none; z-index: 99; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AGY Observer</h1>
+      <div class="muted" id="meta">Offline report</div>
+    </div>
+    <button id="themeBtn">Toggle Theme</button>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong>Activity Heatmap</strong>
+      <span class="muted" id="hmMeta"></span>
+    </div>
+    <div class="hm-scroll"><div class="hm-grid" id="hmGrid"></div></div>
+  </section>
+
+  <section class="card">
+    <strong>Daily Token Usage</strong>
+    <svg class="chart" id="dailyChart" viewBox="0 0 1000 180" preserveAspectRatio="none"></svg>
+    <div class="muted">■ New Input · ■ Cache Read · ■ Output (incl. Thinking)</div>
+  </section>
+
+  <section class="card">
+    <strong>Day × Hour Rhythm (Local Time)</strong>
+    <div class="hm-scroll" style="margin-top:8px;"><div class="hour-grid" id="hourGrid"></div></div>
+  </section>
+
+  <section class="card">
+    <strong>Models</strong>
+    <table id="modelsTbl"><thead><tr><th>Model</th><th class="num">Sessions</th><th class="num">Turns</th><th class="num">Total</th><th class="num">Cache %</th><th class="num">Share</th><th class="num">Thinking</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="card">
+    <strong>Top Sessions</strong>
+    <table id="sessionsTbl"><thead><tr><th>ID</th><th>Title</th><th>Model</th><th class="num">Turns</th><th class="num">Total</th><th class="num">Cache %</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="card" id="tipsCard" style="display:none;">
+    <strong>Optimization Tips</strong>
+    <div id="tipsList"></div>
+  </section>
+</div>
+<div id="tooltip"></div>
+<script>
+const DATA = /*__AGY_DATA__*/null;
+const fmt = (n) => n >= 1e9 ? (n/1e9).toFixed(2)+'B' : n >= 1e6 ? (n/1e6).toFixed(2)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : String(n||0);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const tt = document.getElementById('tooltip');
+const showTip = (ev, txt) => { tt.textContent = txt; tt.style.display = 'block'; tt.style.left = Math.min(window.innerWidth-260, ev.clientX+12)+'px'; tt.style.top = (ev.clientY+12)+'px'; };
+const hideTip = () => { tt.style.display = 'none'; };
+
+document.getElementById('themeBtn').onclick = () => {
+  const r = document.documentElement;
+  r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
+};
+
+if (DATA) {
+  document.getElementById('meta').textContent = 'Generated ' + DATA.generated_at + ' · 100% offline';
+  const k = DATA.kpi;
+  const tot = k.totals.new_input_tokens + k.totals.cache_read_tokens + k.totals.cache_creation_tokens + k.totals.total_output_tokens;
+  const cards = [
+    ['Sessions', fmt(k.sessions), k.active_days + ' active days'],
+    ['Turns', fmt(k.turns), 'Streak: ' + k.current_streak_days + 'd (best ' + k.longest_streak_days + 'd)'],
+    ['Total Tokens', fmt(tot), 'In ' + fmt(k.totals.new_input_tokens) + ' · Out ' + fmt(k.totals.total_output_tokens)],
+    ['Cache Hit', k.cache_hit_pct != null ? k.cache_hit_pct.toFixed(1)+'%' : 'N/A', 'Read ' + fmt(k.totals.cache_read_tokens)],
+    ['Thinking', fmt(k.totals.thinking_tokens), 'Cand ' + fmt(k.totals.candidate_tokens)],
+    ['Favorite Model', k.favorite_model || 'unknown', k.peak_hour != null ? 'Peak hour ' + String(k.peak_hour).padStart(2,'0') + ':00' : ''],
+  ];
+  const kw = document.getElementById('kpis');
+  for (const [lbl, val, sub] of cards) {
+    const c = el('div', 'card');
+    c.append(el('div', 'kpi-label', lbl), el('div', 'kpi-val', val), el('div', 'kpi-sub', sub));
+    kw.append(c);
+  }
+
+  // Calendar Heatmap
+  const hm = DATA.calendar;
+  document.getElementById('hmMeta').textContent = hm.active_days + ' active days · max ' + fmt(hm.max_value);
+  const hmg = document.getElementById('hmGrid');
+  for (let col = 0; col < hm.weeks; col++) {
+    for (let row = 0; row < 7; row++) {
+      const cell = hm.grid[row][col];
+      const d = el('div', 'hm-cell' + (cell.level == null ? ' empty' : ''));
+      if (cell.level != null && cell.value > 0) {
+        const pct = Math.max(22, Math.round((cell.value / (hm.max_value || 1)) * 100));
+        d.style.background = `color-mix(in oklab, var(--accent) ${pct}%, transparent)`;
+      }
+      if (cell.level != null) {
+        d.onmousemove = (ev) => showTip(ev, `${cell.date}: ${fmt(cell.value)} (${cell.sessions} sess)`);
+        d.onmouseleave = hideTip;
+      }
+      hmg.append(d);
+    }
+  }
+
+  // Daily SVG stacked bar chart
+  const daily = DATA.daily.slice(-90);
+  const svg = document.getElementById('dailyChart');
+  const maxD = Math.max(1, ...daily.map(d => d.totals.new_input_tokens + d.totals.cache_read_tokens + d.totals.total_output_tokens));
+  const bw = daily.length ? 1000 / daily.length : 10;
+  daily.forEach((d, i) => {
+    const x = i * bw + 1, w = Math.max(1, bw - 2);
+    let y = 175;
+    for (const [val, col] of [[d.totals.cache_read_tokens, 'var(--c-cache)'], [d.totals.new_input_tokens, 'var(--c-in)'], [d.totals.total_output_tokens, 'var(--c-out)']]) {
+      const h = (val / maxD) * 165;
+      if (h > 0.3) {
+        const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        r.setAttribute('x', x); r.setAttribute('y', y - h); r.setAttribute('width', w); r.setAttribute('height', h); r.setAttribute('fill', col);
+        r.onmousemove = (ev) => showTip(ev, `${d.bucket}: total ${fmt(d.totals.new_input_tokens+d.totals.cache_read_tokens+d.totals.total_output_tokens)} (${d.turns} turns)`);
+        r.onmouseleave = hideTip;
+        svg.append(r);
+        y -= h;
+      }
+    }
+  });
+
+  // 7x24 Hour matrix
+  const hg = document.getElementById('hourGrid');
+  hg.append(el('div'));
+  for (let h = 0; h < 24; h++) hg.append(el('div', 'muted', h % 3 === 0 ? String(h).padStart(2,'0') : ''));
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  DATA.hourly_matrix.grid.forEach((row, r) => {
+    hg.append(el('div', 'muted', days[r]));
+    row.forEach((v, h) => {
+      const c = el('div', 'hour-cell');
+      if (v > 0) {
+        const pct = Math.max(18, Math.round((v / (DATA.hourly_matrix.max_value || 1)) * 100));
+        c.style.background = `color-mix(in oklab, var(--accent) ${pct}%, transparent)`;
+      }
+      c.onmousemove = (ev) => showTip(ev, `${days[r]} ${String(h).padStart(2,'0')}:00 — ${fmt(v)} tokens`);
+      c.onmouseleave = hideTip;
+      hg.append(c);
+    });
+  });
+
+  // Models table
+  const mt = document.querySelector('#modelsTbl tbody');
+  for (const m of DATA.models) {
+    const tr = el('tr');
+    const totM = m.totals.new_input_tokens + m.totals.cache_read_tokens + m.totals.total_output_tokens;
+    tr.append(
+      el('td', '', m.model),
+      el('td', 'num', fmt(m.sessions)),
+      el('td', 'num', fmt(m.turns)),
+      el('td', 'num', fmt(totM)),
+      el('td', 'num', m.cache_hit_pct != null ? m.cache_hit_pct.toFixed(1)+'%' : 'N/A'),
+      el('td', 'num', m.share_pct.toFixed(1)+'%'),
+      el('td', 'num', fmt(m.totals.thinking_tokens)),
+    );
+    mt.append(tr);
+  }
+
+  // Sessions table
+  const st = document.querySelector('#sessionsTbl tbody');
+  for (const s of DATA.sessions) {
+    const tr = el('tr');
+    const totS = s.totals.new_input_tokens + s.totals.cache_read_tokens + s.totals.total_output_tokens;
+    tr.append(
+      el('td', 'muted', s.conversation_id.slice(0, 8)),
+      el('td', '', s.title || '(untitled)'),
+      el('td', 'muted', s.dominant_model || '?'),
+      el('td', 'num', fmt(s.turns)),
+      el('td', 'num', fmt(totS)),
+      el('td', 'num', s.cache_hit_pct != null ? s.cache_hit_pct.toFixed(1)+'%' : 'N/A'),
+    );
+    st.append(tr);
+  }
+
+  // Tips
+  if (DATA.tips && DATA.tips.length) {
+    document.getElementById('tipsCard').style.display = 'block';
+    const tl = document.getElementById('tipsList');
+    for (const tip of DATA.tips) {
+      const box = el('div', 'tip');
+      box.append(el('strong', '', tip.title), el('div', 'muted', tip.detail));
+      tl.append(box);
+    }
+  }
+}
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ const EFFORT_SUFFIXES: &[&str] = &[
     "-agent",
     "-high",
     "-low",
+    "-n",
 ];
 
 /// Returns true if `s` looks like a genuine human/canonical model slug
@@ -178,6 +179,10 @@ mod tests {
         assert_eq!(
             normalize_model_slug("gemini-high-capacity-v3"),
             "gemini-high-capacity-v3"
+        );
+        assert_eq!(
+            normalize_model_slug("gemini-3.8-flash-n"),
+            "gemini-3.8-flash"
         );
     }
 
