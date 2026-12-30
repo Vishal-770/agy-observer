@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/agy-core",
+    "crates/agy-proto",
+    "crates/agy-store",
+    "crates/agy-collect",
+]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.dependencies]
+agy-core = { path = "crates/agy-core" }
+agy-proto = { path = "crates/agy-proto" }
+agy-store = { path = "crates/agy-store" }
+
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+percent-encoding = "2"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
