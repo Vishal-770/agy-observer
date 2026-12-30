@@ -130,9 +130,9 @@ pub fn build_dashboard_snapshot(
     let hourly_matrix = compute_hour_of_day_heatmap(store, 12)?;
     let models = compute_model_breakdown(store, &filter, None)?;
 
-    let all_sessions = compute_top_sessions(store, &filter, 100)?;
+    let all_sessions = compute_top_sessions(store, &filter, 2_000)?;
     let sessions = match params.query.as_deref().map(str::trim) {
-        Some(q) if !q.is_empty() => match store.search_sessions_fts(q, 100) {
+        Some(q) if !q.is_empty() => match store.search_sessions_fts(q, 2_000) {
             Ok(ids) => {
                 let allowed: HashSet<String> = ids.into_iter().collect();
                 all_sessions
@@ -212,12 +212,27 @@ pub fn build_dashboard_snapshot(
 
     let mut curr_steps: Vec<StepItem> = Vec::new();
     let mut active = false;
+    let mut active_session_summary: Option<Value> = None;
     if let Some(cid) = active_conv_id.as_deref()
         && let Ok(Some(detail)) = compute_session_detail(store, cid)
     {
         if let Some(ts) = detail.summary.last_activity_at {
             active = now_ms.saturating_sub(ts) <= 120_000;
         }
+        let cp_count = detail.steps.iter().filter(|st| st.is_checkpoint).count();
+        active_session_summary = Some(json!({
+            "conversation_id": detail.summary.conversation_id,
+            "title": detail.summary.title,
+            "project_name": detail.summary.project_name,
+            "agent_name": detail.summary.agent_name,
+            "client_surfaces": detail.summary.client_surfaces,
+            "dominant_model": detail.summary.dominant_model,
+            "turns": detail.summary.turns,
+            "totals": detail.summary.totals,
+            "cache_hit_pct": detail.summary.cache_hit_pct,
+            "last_activity_at": detail.summary.last_activity_at,
+            "checkpoints": cp_count,
+        }));
         curr_steps = detail
             .steps
             .into_iter()
@@ -251,6 +266,7 @@ pub fn build_dashboard_snapshot(
         "scope": if params.scope.is_empty() { "full" } else { params.scope.as_str() },
         "active": active,
         "activeConversationId": active_conv_id,
+        "activeSessionSummary": active_session_summary,
         "kpi": kpi,
         "calendar": calendar,
         "hourlyMatrix": hourly_matrix,
