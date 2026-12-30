@@ -247,3 +247,58 @@ fn overlapping_roots_backup_excluded_and_live_wal_detected() {
 
     drop(live_conn);
 }
+
+#[test]
+fn transcript_cross_pollinates_unknown_enum_across_sessions() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let conv_dir = home.join(".gemini/antigravity/conversations");
+
+    // Session 1 has unseen enum 1532 and NO gen_metadata slug,
+    // but sibling transcript.jsonl reports `gemini-4-neon-medium` on step 7.
+    let db1 = create_conv_db(&conv_dir.join("cp-1.db"));
+    let m1 = build_step_meta(1_767_225_600, 1532, 500, 1000, 100, 200);
+    db1.execute("INSERT INTO steps VALUES (7, 1, 1, ?1, NULL)", params![m1])
+        .unwrap();
+    drop(db1);
+
+    let tp1 = home.join(".gemini/antigravity/brain/cp-1/.system_generated/logs/transcript.jsonl");
+    fs::create_dir_all(tp1.parent().unwrap()).unwrap();
+    fs::write(
+        &tp1,
+        "{\"step_index\":7,\"type\":\"PLANNER_RESPONSE\",\"model\":\"gemini-4-neon-medium\",\"input_tokens\":500,\"cache_read_tokens\":1000,\"output_tokens\":300}\n",
+    )
+    .unwrap();
+
+    // Session 2 has enum 1532 and NO transcript -> must inherit via global backfill!
+    let db2 = create_conv_db(&conv_dir.join("cp-2.db"));
+    let m2 = build_step_meta(1_767_225_700, 1532, 100, 0, 10, 40);
+    db2.execute("INSERT INTO steps VALUES (3, 1, 1, ?1, NULL)", params![m2])
+        .unwrap();
+    drop(db2);
+
+    let collector = Collector::from_home(home, false);
+    let mut store = ObserverStore::open_in_memory().unwrap();
+    let report = collector.sync_all(&mut store).unwrap();
+    assert!(report.enums_learned >= 1);
+
+    let m_cp1: String = store
+        .connection()
+        .query_row(
+            "SELECT model_canonical FROM turns WHERE conversation_id = 'cp-1' AND step_index = 7",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let m_cp2: String = store
+        .connection()
+        .query_row(
+            "SELECT model_canonical FROM turns WHERE conversation_id = 'cp-2' AND step_index = 3",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+
+    assert_eq!(m_cp1, "gemini-4-neon");
+    assert_eq!(m_cp2, "gemini-4-neon");
+}

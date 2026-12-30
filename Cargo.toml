@@ -5,6 +5,8 @@ members = [
     "crates/agy-proto",
     "crates/agy-store",
     "crates/agy-collect",
+    "crates/agy-analytics",
+    "crates/agy-cli",
 ]
 
 [workspace.package]
@@ -19,9 +21,12 @@ unsafe_code = "forbid"
 agy-core = { path = "crates/agy-core" }
 agy-proto = { path = "crates/agy-proto" }
 agy-store = { path = "crates/agy-store" }
+agy-collect = { path = "crates/agy-collect" }
+agy-analytics = { path = "crates/agy-analytics" }
 
 anyhow = "1"
 chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
 percent-encoding = "2"
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

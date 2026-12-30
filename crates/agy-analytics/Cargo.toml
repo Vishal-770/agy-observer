@@ -1,0 +1,17 @@
+[package]
+name = "agy-analytics"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+agy-core.workspace = true
+agy-store.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true

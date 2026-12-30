@@ -14,7 +14,7 @@ use chrono::Utc;
 use crate::conv_db::{parse_conv_db, stat_conv_db};
 use crate::discovery::{DiscoveredRoot, discover_default_roots, discover_roots};
 use crate::summaries::read_conversation_summaries;
-use crate::transcript::parse_transcript_incremental;
+use crate::transcript::{extract_transcript_step_models, parse_transcript_incremental};
 
 #[derive(Debug, Clone, Default)]
 pub struct SyncReport {
@@ -88,12 +88,31 @@ impl Collector {
             source_ids.push((root.clone(), sid));
         }
 
-        // Load summaries from all roots (deduplicated by conversation_id inside upsert_session).
+        // Load summaries from all roots (checkpointed via WAL fingerprint for fast warm sync).
         for (root, sid) in &source_ids {
             let sum_path = root.path.join("conversation_summaries.db");
             if !sum_path.is_file() {
                 continue;
             }
+            let sum_key = sum_path.to_string_lossy().to_string();
+            let sum_fp = stat_conv_db(&sum_path).ok();
+            if let Some(fp) = &sum_fp
+                && let Some(cp) = store.get_checkpoint(&sum_key)?
+                && cp.file_dev == fp.file_dev
+                && cp.file_ino == fp.file_ino
+                && cp.file_size == fp.file_size
+                && cp.mtime_ns == fp.mtime_ns
+                && wal_fingerprint_matches(
+                    cp.wal_size,
+                    cp.wal_mtime_ns,
+                    fp.wal_size,
+                    fp.wal_mtime_ns,
+                )
+                && cp.parser_version == PARSER_VERSION
+            {
+                continue;
+            }
+
             match read_conversation_summaries(&sum_path) {
                 Ok(rows) => {
                     report.summaries_seen += rows.len();
@@ -127,6 +146,21 @@ impl Collector {
                             last_activity_at: row.last_modified_ms,
                             dominant_model: None,
                             status: row.status,
+                        })?;
+                    }
+                    if let Some(fp) = sum_fp {
+                        store.upsert_checkpoint(&CheckpointRecord {
+                            file_path: sum_key,
+                            file_dev: fp.file_dev,
+                            file_ino: fp.file_ino,
+                            file_size: fp.file_size,
+                            mtime_ns: fp.mtime_ns,
+                            wal_size: fp.wal_size,
+                            wal_mtime_ns: fp.wal_mtime_ns,
+                            last_byte_offset: 0,
+                            last_step_index: -1,
+                            parser_version: PARSER_VERSION,
+                            status: "ok".to_string(),
                         })?;
                     }
                 }
@@ -193,7 +227,7 @@ impl Collector {
 
             let db_mtime_ms = (fp.mtime_ns / 1_000_000) as i64;
             match parse_conv_db(&path, &conv_id, &enum_map, Some(db_mtime_ms)) {
-                Ok(parsed) => {
+                Ok(mut parsed) => {
                     for (eid, slug) in &parsed.learned_enums {
                         let is_new = enum_map.get(eid) != Some(slug);
                         enum_map.insert(*eid, slug.clone());
@@ -215,6 +249,69 @@ impl Collector {
                             source_kind: SourceKind::GenMetadata,
                             last_seen_at: now_ms,
                         })?;
+                    }
+
+                    // Optimization: cross-pollinate `transcript.jsonl` model slugs onto any
+                    // `unknown-model-<enum>` turns so new models resolve dynamically across all DBs.
+                    let has_unknown_enum = parsed.turns.iter().any(|t| {
+                        t.model_enum.is_some()
+                            && t.model_canonical
+                                .as_deref()
+                                .is_some_and(|m| m.starts_with("unknown-model-"))
+                    });
+                    if has_unknown_enum {
+                        let sibling_tp = source_ids.iter().find_map(|(r, _)| {
+                            let cand = r
+                                .path
+                                .join("brain")
+                                .join(&conv_id)
+                                .join(".system_generated")
+                                .join("logs")
+                                .join("transcript.jsonl");
+                            cand.is_file().then_some(cand)
+                        });
+                        if let Some(tp_path) = sibling_tp {
+                            let tp_models = extract_transcript_step_models(&tp_path);
+                            let mut cross_learned = Vec::new();
+                            for t in &mut parsed.turns {
+                                if let Some(eid) = t.model_enum
+                                    && t.model_canonical
+                                        .as_deref()
+                                        .is_some_and(|m| m.starts_with("unknown-model-"))
+                                    && let Some(slug) = tp_models.get(&t.step_index)
+                                {
+                                    let canonical = agy_core::normalize_model_slug(slug);
+                                    t.model_raw = Some(slug.clone());
+                                    t.model_canonical = Some(canonical.clone());
+                                    if let std::collections::hash_map::Entry::Vacant(e) =
+                                        enum_map.entry(eid)
+                                    {
+                                        e.insert(slug.clone());
+                                        newly_learned.insert(eid, slug.clone());
+                                        report.enums_learned += 1;
+                                        cross_learned.push((eid, slug.clone()));
+                                    }
+                                }
+                            }
+                            for (eid, slug) in cross_learned {
+                                store.upsert_model_registry(&ModelRegistryEntry {
+                                    model_key: slug.clone(),
+                                    enum_id: Some(eid),
+                                    raw_id: Some(slug.clone()),
+                                    display_name: None,
+                                    provider: None,
+                                    billing_channel: agy_core::classify_billing_channel(
+                                        &slug, None, None,
+                                    ),
+                                    max_tokens: None,
+                                    max_output_tokens: None,
+                                    pricing_type: None,
+                                    deprecated_by: None,
+                                    source_kind: SourceKind::Transcript,
+                                    last_seen_at: now_ms,
+                                })?;
+                            }
+                        }
                     }
 
                     let project_name = parsed
@@ -443,8 +540,12 @@ impl Collector {
         // Ensure BillingChannel import stays meaningful if future RPC writes go here.
         let _ = BillingChannel::Unknown;
 
-        if report.turns_written > 0 || report.enums_backfilled > 0 {
+        // Normal INSERT/DELETE triggers keep `usage_hourly` exact; only do a full
+        // rebuild when `backfill_unknown_enums` mutated model_canonical in place.
+        if report.enums_backfilled > 0 {
             store.rebuild_rollups()?;
+        }
+        if report.turns_written > 0 || report.enums_backfilled > 0 {
             store.optimize()?;
         }
 

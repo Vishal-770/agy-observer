@@ -395,11 +395,12 @@ impl ObserverStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         {
             let mut stmt = tx.prepare_cached(
-                "UPDATE turns SET model_canonical = ?1, model_raw = COALESCE(?1, model_raw)
-                 WHERE model_enum = ?2 AND model_canonical LIKE 'unknown-model-%'",
+                "UPDATE turns SET model_canonical = ?1, model_raw = ?2
+                 WHERE model_enum = ?3 AND model_canonical LIKE 'unknown-model-%'",
             )?;
-            for (eid, slug) in enum_map {
-                updated += stmt.execute(params![slug, *eid as i64])?;
+            for (eid, raw_slug) in enum_map {
+                let canonical = agy_core::normalize_model_slug(raw_slug);
+                updated += stmt.execute(params![canonical, raw_slug, *eid as i64])?;
             }
         }
         tx.commit()?;

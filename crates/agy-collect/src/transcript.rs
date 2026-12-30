@@ -4,7 +4,8 @@ use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::Path;
 
 use agy_core::{
-    MeasurementKind, PARSER_VERSION, SourceKind, TurnRecord, file_fingerprint, normalize_model_slug,
+    MeasurementKind, PARSER_VERSION, SourceKind, TurnRecord, file_fingerprint, is_valid_model_slug,
+    normalize_model_slug,
 };
 use anyhow::Result;
 use chrono::DateTime;
@@ -212,6 +213,44 @@ pub fn parse_transcript_incremental(
 
     batch.new_offset = cursor;
     Ok(batch)
+}
+
+/// Lightweight scan extracting `(step_index -> model_raw)` from `PLANNER_RESPONSE`
+/// lines in `transcript.jsonl`. Used to cross-pollinate `unknown-model-<enum>` turns
+/// parsed from `conversations/*.db` without hardcoding any model names.
+pub fn extract_transcript_step_models(transcript_path: &Path) -> HashMap<i64, String> {
+    let mut map = HashMap::new();
+    let Ok(file) = File::open(transcript_path) else {
+        return map;
+    };
+    let mut reader = BufReader::with_capacity(64 * 1024, file);
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let Ok(n) = reader.read_line(&mut line) else {
+            break;
+        };
+        if n == 0 {
+            break;
+        }
+        if !line.contains("\"model\"") || !line.contains("PLANNER_RESPONSE") {
+            continue;
+        }
+        let Ok(obj) = serde_json::from_str::<Value>(line.trim()) else {
+            continue;
+        };
+        if obj.get("type").and_then(|v| v.as_str()) != Some("PLANNER_RESPONSE") {
+            continue;
+        }
+        if let (Some(step_idx), Some(model)) = (
+            obj.get("step_index").and_then(|v| v.as_i64()),
+            obj.get("model").and_then(|v| v.as_str()),
+        ) && is_valid_model_slug(model)
+        {
+            map.insert(step_idx, model.trim().to_string());
+        }
+    }
+    map
 }
 
 /// Parses RFC3339 timestamps including arbitrary Go nanosecond fractional precision.
