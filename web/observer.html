@@ -1031,6 +1031,102 @@ th.sortable:hover {
   color: var(--fg-muted);
 }
 
+.back-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.back-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-sec);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.back-btn:hover {
+  color: var(--fg);
+  border-color: var(--fg-muted);
+}
+
+.sess-id-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+.sess-id-btn:hover {
+  color: var(--fg);
+  border-color: var(--fg-muted);
+}
+
+.sess-page-title {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--fg);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.ctx-meter {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.ctx-meter-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.step-chart-wrap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px 8px;
+  background: transparent;
+}
+.step-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+}
+.step-chart-svg {
+  display: block;
+  width: 100%;
+  height: 120px;
+}
+
 /* Responsive */
 @media (max-width: 760px) {
   body {
@@ -1349,37 +1445,62 @@ th.sortable:hover {
       </div>
       <div class="pager-row" id="sessions-pager"></div>
     </section>
+  </div>
 
-    <section class="section hide" id="sess-detail-card">
-      <div class="sess-detail-head">
-        <span class="sess-detail-title" id="sess-detail-title">Selected session</span>
+  <!-- DEDICATED SESSION DETAIL PAGE (#/session/<id>) -->
+  <div class="view-panel hide" id="panel-session-detail">
+    <div class="back-bar">
+      <div class="back-left">
+        <button class="back-btn" id="btn-back-sessions" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span>Sessions</span>
+        </button>
+        <span class="section-meta" id="sess-page-crumb">Session analytics</span>
+      </div>
+      <button class="sess-id-btn" id="btn-copy-sess-id" type="button" title="Copy full session ID">Copy ID</button>
+    </div>
+
+    <section class="section" id="sess-detail-card">
+      <div class="sess-detail-head" style="align-items:flex-start;flex-direction:column;gap:8px;margin-bottom:16px">
+        <div class="sess-page-title" id="sess-detail-title">Loading session…</div>
         <div class="sess-detail-meta" id="sess-detail-meta"></div>
       </div>
       <div class="stat-bar" id="sess-detail-kpis" style="margin-bottom:16px"></div>
       <div id="sess-detail-ctx"></div>
     </section>
 
-    <section class="section hide" id="steps-card">
+    <section class="section hide" id="sess-chart-card">
       <div class="section-head">
-        <span class="section-title">Session steps</span>
-        <span class="section-meta" id="steps-meta"></span>
+        <span class="section-title">Token activity across steps</span>
+        <span class="section-meta" id="sess-chart-meta"></span>
+      </div>
+      <div class="step-chart-wrap" id="sess-chart-body"></div>
+    </section>
+
+    <section class="section hide" id="sess-models-card">
+      <div class="section-head">
+        <span class="section-title">Models in this session</span>
+        <span class="section-meta" id="sess-models-meta"></span>
       </div>
       <div class="tbl-scroll">
         <table>
           <thead>
             <tr>
-              <th>Step</th>
               <th>Model</th>
+              <th class="num">Steps</th>
               <th class="num">Input</th>
               <th class="num">Cache</th>
               <th class="num">Think</th>
               <th class="num">Out</th>
+              <th class="num">Total</th>
+              <th class="num">Share</th>
             </tr>
           </thead>
-          <tbody id="steps-tbody"></tbody>
+          <tbody id="sess-models-tbody"></tbody>
         </table>
       </div>
-      <div class="pager-row" id="steps-pager"></div>
     </section>
 
     <section class="section hide" id="msg-ctx-card">
@@ -1398,6 +1519,35 @@ th.sortable:hover {
           <tbody id="msg-ctx-tbody"></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="section hide" id="steps-card">
+      <div class="section-head">
+        <span class="section-title">Session steps</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="section-meta" id="steps-meta"></span>
+          <div id="steps-order-pills" style="display:flex;gap:4px">
+            <button class="pill-btn active" data-order="desc" type="button">Latest</button>
+            <button class="pill-btn" data-order="asc" type="button">Oldest</button>
+          </div>
+        </div>
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Step</th>
+              <th>Model</th>
+              <th class="num">Input</th>
+              <th class="num">Cache</th>
+              <th class="num">Think</th>
+              <th class="num">Out</th>
+            </tr>
+          </thead>
+          <tbody id="steps-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager-row" id="steps-pager"></div>
     </section>
   </div>
 
@@ -1449,6 +1599,7 @@ th.sortable:hover {
     sessionSortDir: 'desc',
     sessionsLimit: 40,
     stepsLimit: 30,
+    stepsOrder: 'desc',
     period: 'all',
     metric: 'total',
     query: '',
@@ -1917,15 +2068,36 @@ th.sortable:hover {
   }
 
   function renderSessionDetail(snap) {
-    const card = el('sess-detail-card');
     const s = snap && snap.activeSessionSummary;
+    const copyBtn = el('btn-copy-sess-id');
+    const activeId = (s && s.conversation_id) || state.conversationId || '';
+    if (copyBtn) {
+      copyBtn.textContent = activeId ? activeId.slice(0, 8) + '…' : 'Copy ID';
+      copyBtn.onclick = () => {
+        if (!activeId) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(activeId).then(() => {
+            copyBtn.textContent = 'Copied';
+            setTimeout(() => { copyBtn.textContent = activeId.slice(0, 8) + '…'; }, 1400);
+          });
+        }
+      };
+    }
+    el('sess-page-crumb').textContent = activeId ? activeId : 'Session analytics';
+
     if (!s) {
-      card.classList.add('hide');
+      el('sess-detail-title').textContent = activeId ? 'Loading ' + activeId.slice(0, 8) + '…' : 'No session selected';
+      el('sess-detail-meta').innerHTML = '';
+      el('sess-detail-kpis').innerHTML = '';
+      el('sess-detail-ctx').innerHTML = '';
+      el('sess-chart-card').classList.add('hide');
+      el('sess-models-card').classList.add('hide');
       return;
     }
-    card.classList.remove('hide');
+
     const t = s.totals || {};
     const tot = (t.new_input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_creation_tokens || 0) + (t.total_output_tokens || 0);
+    const avgPerTurn = s.turns > 0 ? Math.round(tot / s.turns) : 0;
     el('sess-detail-title').textContent = s.title || s.conversation_id.slice(0, 8);
     const metaParts = [];
     if (s.dominant_model) metaParts.push('<span class="src-badge">' + esc(s.dominant_model) + '</span>');
@@ -1938,7 +2110,7 @@ th.sortable:hover {
 
     const hitStr = s.cache_hit_pct != null ? s.cache_hit_pct.toFixed(1) + '%' : '-';
     el('sess-detail-kpis').innerHTML = [
-      ['Total tokens', fmtNum(tot), fmtNum(s.turns) + ' turns'],
+      ['Total tokens', fmtNum(tot), fmtNum(s.turns) + ' turns · ~' + fmtNum(avgPerTurn) + '/turn'],
       ['New input', fmtNum(t.new_input_tokens || 0), 'fresh prompt'],
       ['Cache read', fmtNum(t.cache_read_tokens || 0), 'reused prompt'],
       ['Output', fmtNum(t.total_output_tokens || 0), 'cand + think'],
@@ -1969,11 +2141,79 @@ th.sortable:hover {
     let liveCtxHtml = '';
     const ctx = snap.contextReport && snap.contextReport.context;
     if (ctx && ctx.cascade_id === s.conversation_id && ctx.max_context_tokens) {
-      const usedPct = ((ctx.total_tokens / ctx.max_context_tokens) * 100).toFixed(1);
-      liveCtxHtml = '<div style="margin-top:10px;font-size:12px;color:var(--fg-sec)">Live context window: <strong style="color:var(--fg)">' +
-        fmtNum(ctx.total_tokens) + '</strong> / ' + fmtNum(ctx.max_context_tokens) + ' (' + usedPct + '%)</div>';
+      const usedPct = Math.min(100, (ctx.total_tokens / ctx.max_context_tokens) * 100);
+      liveCtxHtml = '<div style="margin-top:14px;font-size:12px;color:var(--fg-sec);display:flex;justify-content:space-between">' +
+        '<span>Live context window</span>' +
+        '<span><strong style="color:var(--fg)">' + fmtNum(ctx.total_tokens) + '</strong> / ' + fmtNum(ctx.max_context_tokens) + ' (' + usedPct.toFixed(1) + '%)</span>' +
+        '</div><div class="ctx-meter"><div class="ctx-meter-fill" style="width:' + usedPct.toFixed(1) + '%"></div></div>';
     }
     el('sess-detail-ctx').innerHTML = '<div class="ctx-stack">' + segs + '</div><div class="ctx-legend">' + leg + '</div>' + liveCtxHtml;
+
+    // Step-level activity chart + per-model breakdown from loaded steps
+    const steps = state.steps || [];
+    const chartCard = el('sess-chart-card');
+    const modelsCard = el('sess-models-card');
+    if (steps.length > 1) {
+      chartCard.classList.remove('hide');
+      const maxPts = 140;
+      const stride = Math.max(1, Math.ceil(steps.length / maxPts));
+      const pts = [];
+      for (let i = 0; i < steps.length; i += stride) {
+        const st = steps[i];
+        const ctxTok = (st.new_input_tokens || 0) + (st.cache_read_tokens || 0);
+        pts.push({ idx: st.step_index, val: ctxTok });
+      }
+      const peak = Math.max(1, ...pts.map((p) => p.val));
+      const W = 720, H = 120, pad = 6;
+      const xs = (i) => pad + (i / Math.max(1, pts.length - 1)) * (W - pad * 2);
+      const ys = (v) => H - pad - (v / peak) * (H - pad * 2);
+      const linePath = pts.map((p, i) => (i === 0 ? 'M' : 'L') + xs(i).toFixed(1) + ',' + ys(p.val).toFixed(1)).join(' ');
+      const areaPath = linePath + ' L' + xs(pts.length - 1).toFixed(1) + ',' + (H - pad) + ' L' + xs(0).toFixed(1) + ',' + (H - pad) + ' Z';
+      el('sess-chart-meta').textContent = steps.length + ' steps · peak ' + fmtNum(peak) + ' prompt tok';
+      el('sess-chart-body').innerHTML =
+        '<div class="step-chart-head"><span>Step ' + esc(pts[0].idx) + ' → ' + esc(pts[pts.length - 1].idx) + '</span><span>Prompt context per step (input + cache)</span></div>' +
+        '<svg class="step-chart-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-label="Token activity across steps">' +
+          '<path d="' + areaPath + '" fill="var(--fg-muted)" fill-opacity="0.18"></path>' +
+          '<path d="' + linePath + '" fill="none" stroke="var(--fg)" stroke-width="1.5" vector-effect="non-scaling-stroke"></path>' +
+        '</svg>';
+    } else {
+      chartCard.classList.add('hide');
+    }
+
+    if (steps.length) {
+      const byModel = new Map();
+      let grandTot = 0;
+      for (const st of steps) {
+        const m = st.model || 'unknown';
+        const cur = byModel.get(m) || { model: m, count: 0, inp: 0, cache: 0, think: 0, out: 0 };
+        cur.count += 1;
+        cur.inp += st.new_input_tokens || 0;
+        cur.cache += st.cache_read_tokens || 0;
+        cur.think += st.thinking_tokens || 0;
+        cur.out += st.total_output_tokens || 0;
+        byModel.set(m, cur);
+        grandTot += (st.new_input_tokens || 0) + (st.cache_read_tokens || 0) + (st.total_output_tokens || 0);
+      }
+      const list = Array.from(byModel.values()).sort((a, b) => (b.inp + b.cache + b.out) - (a.inp + a.cache + a.out));
+      modelsCard.classList.remove('hide');
+      el('sess-models-meta').textContent = list.length + (list.length === 1 ? ' model' : ' models');
+      el('sess-models-tbody').innerHTML = list.map((m) => {
+        const mt = m.inp + m.cache + m.out;
+        const share = grandTot > 0 ? ((mt / grandTot) * 100).toFixed(1) + '%' : '-';
+        return '<tr>' +
+          '<td class="trunc model-col">' + esc(m.model) + '</td>' +
+          '<td class="num">' + fmtNum(m.count) + '</td>' +
+          '<td class="num">' + fmtNum(m.inp) + '</td>' +
+          '<td class="num">' + fmtNum(m.cache) + '</td>' +
+          '<td class="num">' + fmtNum(m.think) + '</td>' +
+          '<td class="num">' + fmtNum(m.out) + '</td>' +
+          '<td class="num">' + fmtNum(mt) + '</td>' +
+          '<td class="num">' + share + '</td>' +
+          '</tr>';
+      }).join('');
+    } else {
+      modelsCard.classList.add('hide');
+    }
   }
 
   function renderSteps(snap) {
@@ -1985,9 +2225,11 @@ th.sortable:hover {
     card.classList.remove('hide');
     const total = state.steps.length;
     const shown = Math.min(total, state.stepsLimit);
-    el('steps-meta').textContent = (snap.activeConversationId ? snap.activeConversationId.slice(0, 8) + ' · ' : '') +
-      shown + ' of ' + total + ' steps';
-    el('steps-tbody').innerHTML = state.steps.slice(-shown).reverse().map((s) =>
+    const ordered = state.stepsOrder === 'asc'
+      ? state.steps.slice(0, shown)
+      : state.steps.slice(-shown).reverse();
+    el('steps-meta').textContent = shown + ' of ' + total + ' steps';
+    el('steps-tbody').innerHTML = ordered.map((s) =>
       '<tr>' +
         '<td class="mono">' + esc(s.step_index) + '</td>' +
         '<td class="trunc model-col">' + esc(s.model || '-') + '</td>' +
@@ -1999,7 +2241,8 @@ th.sortable:hover {
     ).join('');
     const pager = el('steps-pager');
     if (total > shown) {
-      pager.innerHTML = '<span class="section-meta">Showing latest ' + shown + ' of ' + total + '</span>' +
+      const lbl = state.stepsOrder === 'asc' ? 'oldest' : 'latest';
+      pager.innerHTML = '<span class="section-meta">Showing ' + lbl + ' ' + shown + ' of ' + total + '</span>' +
         '<div style="display:flex;gap:6px">' +
           '<button class="btn" id="btn-steps-more" type="button">Show 50 more</button>' +
           '<button class="btn" id="btn-steps-all" type="button">Show all (' + total + ')</button>' +
@@ -2055,14 +2298,7 @@ th.sortable:hover {
         '</tr>';
     }).join('');
     el('sessions-tbody').querySelectorAll('tr[data-conv]').forEach((tr) => {
-      tr.onclick = () => {
-        state.conversationId = tr.dataset.conv;
-        state.stepRevision = '';
-        state.stepsLimit = 30;
-        refreshNow(false);
-        const dc = el('sess-detail-card');
-        if (dc) dc.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      };
+      tr.onclick = () => openSessionPage(tr.dataset.conv);
     });
 
     const pager = el('sessions-pager');
@@ -2245,18 +2481,90 @@ th.sortable:hover {
     else callMcpSnapshot(forceSync);
   }
 
-  // View tabs switching
-  el('view-nav').querySelectorAll('.view-tab').forEach((btn) => {
-    btn.onclick = () => {
-      const view = btn.dataset.view;
-      state.view = view;
-      el('view-nav').querySelectorAll('.view-tab').forEach((b) => b.classList.toggle('active', b === btn));
-      ['overview', 'skills', 'tools', 'sessions', 'models'].forEach((name) => {
-        const panel = el('panel-' + name);
-        if (panel) panel.classList.toggle('hide', name !== view);
+  // View tabs & hash routing (#/overview, #/skills, #/tools, #/sessions, #/models, #/session/<id>)
+  const VIEW_PANELS = ['overview', 'skills', 'tools', 'sessions', 'models', 'session-detail'];
+
+  function showView(view, updateHash) {
+    state.view = view;
+    const activeTab = view === 'session-detail' ? 'sessions' : view;
+    el('view-nav').querySelectorAll('.view-tab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.view === activeTab);
+    });
+    VIEW_PANELS.forEach((name) => {
+      const panel = el('panel-' + name);
+      if (panel) panel.classList.toggle('hide', name !== view);
+    });
+    if (updateHash) {
+      const target = view === 'session-detail' && state.conversationId
+        ? '#/session/' + encodeURIComponent(state.conversationId)
+        : '#/' + view;
+      if (window.location.hash !== target) window.location.hash = target;
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function openSessionPage(id) {
+    if (!id) return;
+    const changed = state.conversationId !== id;
+    state.conversationId = id;
+    if (changed) {
+      state.stepRevision = '';
+      state.steps = [];
+      state.stepsLimit = 30;
+      state.stepsOrder = 'desc';
+      el('steps-order-pills').querySelectorAll('.pill-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.order === 'desc');
       });
+    }
+    showView('session-detail', true);
+    if (state.latestSnapshot) renderSessionDetail(state.latestSnapshot);
+    refreshNow(false);
+  }
+
+  function applyHashRoute() {
+    const h = (window.location.hash || '').replace(/^#\/?/, '');
+    if (h.startsWith('session/')) {
+      const id = decodeURIComponent(h.slice('session/'.length)).trim();
+      if (id) {
+        const changed = state.conversationId !== id;
+        state.conversationId = id;
+        if (changed) {
+          state.stepRevision = '';
+          state.steps = [];
+          state.stepsLimit = 30;
+        }
+        showView('session-detail', false);
+        if (state.latestSnapshot) renderSessionDetail(state.latestSnapshot);
+        refreshNow(false);
+        return;
+      }
+    }
+    if (['overview', 'skills', 'tools', 'sessions', 'models'].includes(h)) {
+      showView(h, false);
+    }
+  }
+
+  el('view-nav').querySelectorAll('.view-tab').forEach((btn) => {
+    btn.onclick = () => showView(btn.dataset.view, true);
+  });
+
+  el('btn-back-sessions').onclick = () => showView('sessions', true);
+
+  el('steps-order-pills').querySelectorAll('.pill-btn').forEach((btn) => {
+    btn.onclick = () => {
+      state.stepsOrder = btn.dataset.order;
+      el('steps-order-pills').querySelectorAll('.pill-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      if (state.latestSnapshot) renderSteps(state.latestSnapshot);
     };
   });
+
+  window.addEventListener('hashchange', applyHashRoute);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.view === 'session-detail') {
+      showView('sessions', true);
+    }
+  });
+  applyHashRoute();
 
   el('skill-source-pills').querySelectorAll('.pill-btn').forEach((btn) => {
     btn.onclick = () => {
