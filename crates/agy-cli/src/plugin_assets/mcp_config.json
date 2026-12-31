@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "observer": {
+      "command": "${PLUGIN_ROOT}/bin/agy-observer",
+      "args": ["--db", "${PLUGIN_DATA}/observer.db", "mcp"]
+    }
+  }
+}

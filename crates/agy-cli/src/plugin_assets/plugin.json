@@ -1,0 +1,13 @@
+{
+  "name": "agy-observer",
+  "displayName": "AGY Observer",
+  "version": "0.2.4",
+  "description": "Antigravity plugin for local-first token usage, heatmaps, session & context analytics, live quota forecasting, and one-command updates.",
+  "logo": "assets/logo.svg",
+  "repository": "https://github.com/Vishal-770/agy-observer",
+  "suggestedPrompts": [
+    "Show my Antigravity quota status and burn-rate forecast",
+    "Summarize my token usage and cache hit rate over the last 7 days",
+    "Inspect telemetry and token breakdown for the current session"
+  ]
+}

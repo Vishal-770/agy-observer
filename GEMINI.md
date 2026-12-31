@@ -35,7 +35,7 @@ Every bug fix, parser change, fallback chain, rollup, or RPC decoder **must** sh
 After opening or pushing to a PR:
 1. Wait for all **7 CI checks** to pass (`fmt`, `clippy`, `safety`, `test` on Ubuntu/macOS/Windows, GitGuardian).
 2. **Run a review agent** (invoke the `code-reviewer` subagent on the PR diff) to catch bugs, dead code, duplicate functions, undefined CSS variables, type mismatches, hardcoded fallbacks, and accidental credential exposure — and fix real issues before merging.
-3. **Attach actual UI screenshots (using dummy data only!)** to the PR description (or a PR comment) whenever you change UI (`web/observer.html`, layouts, charts, tables, theme tokens, or logo). **Never** commit or post screenshots containing real personal project names, session titles, conversation IDs, or credentials — always generate/seed dummy demo data for public screenshots.
+3. **Attach actual UI screenshots (using dummy data only!)** to the PR description (or a PR comment) whenever you change UI (`crates/agy-sidecar/src/assets/observer.html`, layouts, charts, tables, theme tokens, or logo). **Never** commit or post screenshots containing real personal project names, session titles, conversation IDs, or credentials — always generate/seed dummy demo data for public screenshots.
 4. Never push directly to `main` and never merge unreviewed/failing PRs.
 
 ## 4. Core Product & Safety Guarantees
@@ -44,7 +44,7 @@ After opening or pushing to a PR:
 - **Zero credential logging:** never print, commit, or expose CSRF tokens, OAuth tokens, API keys, or home paths.
 - **Zero hardcoded fallback models or fake `$0` prices:** unknown enums emit `unknown-model-<enum>`; missing token fields stay `NULL`/`unknown`, never silently coerced to `0`.
 - **No double-counting:** deduplicate globally by `conversation_id` across Desktop, IDE, and CLI; roll subagents into their root parent session exactly once.
-- **Theme-synced, anti-slop UI:** bind `web/observer.html` to Antigravity `--color-*` host tokens with neutral `Canvas`/`CanvasText` fallbacks. No neon gradients, emoji labels, or inline layout clutter. Always use `--line` (never undefined `--border`).
+- **Theme-synced, anti-slop UI:** bind `crates/agy-sidecar/src/assets/observer.html` to Antigravity `--color-*` host tokens with neutral `Canvas`/`CanvasText` fallbacks. No neon gradients, emoji labels, or inline layout clutter. Always use `--line` (never undefined `--border`).
 
 ## 5. Release Hygiene
 - Keep `Cargo.toml`, `Cargo.lock`, `plugin/plugin.json`, and `npm/package.json` at the exact same version before tagging `v*` (otherwise `agy-observer update` loops).
