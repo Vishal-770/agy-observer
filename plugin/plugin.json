@@ -1,7 +1,7 @@
 {
   "name": "agy-observer",
   "displayName": "AGY Observer",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Antigravity plugin for local-first token usage, heatmaps, session & context analytics, live quota forecasting, and one-command updates.",
   "logo": "assets/logo.svg",
   "repository": "https://github.com/Vishal-770/agy-observer",
