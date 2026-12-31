@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "agy-analytics"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "agy-observer-core",
  "agy-store",
@@ -17,7 +17,7 @@ dependencies = [
 
 [[package]]
 name = "agy-collect"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "agy-observer-core",
  "agy-proto",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "agy-mcp"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "agy-analytics",
  "agy-observer-core",
@@ -47,7 +47,7 @@ dependencies = [
 
 [[package]]
 name = "agy-observer"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "agy-analytics",
  "agy-collect",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "agy-observer-core"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "chrono",
  "serde",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "agy-proto"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "percent-encoding",
  "thiserror",
@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "agy-rpc"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "agy-observer-core",
  "anyhow",
@@ -99,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "agy-sidecar"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "agy-analytics",
  "agy-collect",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "agy-store"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "agy-observer-core",
  "anyhow",
