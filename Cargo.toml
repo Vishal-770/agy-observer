@@ -25,7 +25,7 @@ repository = "https://github.com/Vishal-770/agy-observer"
 unsafe_code = "forbid"
 
 [workspace.dependencies]
-agy-core = { path = "crates/agy-core", version = "0.2.3" }
+agy-core = { package = "agy-observer-core", path = "crates/agy-core", version = "0.2.3" }
 agy-proto = { path = "crates/agy-proto", version = "0.2.3" }
 agy-store = { path = "crates/agy-store", version = "0.2.3" }
 agy-collect = { path = "crates/agy-collect", version = "0.2.3" }
