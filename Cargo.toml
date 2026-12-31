@@ -19,19 +19,20 @@ exclude = [
 edition = "2024"
 version = "0.2.3"
 license = "MIT"
+repository = "https://github.com/Vishal-770/agy-observer"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
 [workspace.dependencies]
-agy-core = { path = "crates/agy-core" }
-agy-proto = { path = "crates/agy-proto" }
-agy-store = { path = "crates/agy-store" }
-agy-collect = { path = "crates/agy-collect" }
-agy-analytics = { path = "crates/agy-analytics" }
-agy-rpc = { path = "crates/agy-rpc" }
-agy-sidecar = { path = "crates/agy-sidecar" }
-agy-mcp = { path = "crates/agy-mcp" }
+agy-core = { path = "crates/agy-core", version = "0.2.3" }
+agy-proto = { path = "crates/agy-proto", version = "0.2.3" }
+agy-store = { path = "crates/agy-store", version = "0.2.3" }
+agy-collect = { path = "crates/agy-collect", version = "0.2.3" }
+agy-analytics = { path = "crates/agy-analytics", version = "0.2.3" }
+agy-rpc = { path = "crates/agy-rpc", version = "0.2.3" }
+agy-sidecar = { path = "crates/agy-sidecar", version = "0.2.3" }
+agy-mcp = { path = "crates/agy-mcp", version = "0.2.3" }
 
 anyhow = "1"
 chrono = { version = "0.4", features = ["serde"] }

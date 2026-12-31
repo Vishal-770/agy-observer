@@ -3,6 +3,8 @@ name = "agy-rpc"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Loopback Language Server discovery and Connect-RPC client for AGY Observer."
 
 [lints]
 workspace = true
