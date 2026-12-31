@@ -1114,6 +1114,94 @@ th.sortable:hover {
   border-radius: 999px;
 }
 
+.proj-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.proj-group {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.proj-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.proj-group-head:hover {
+  background: var(--hover);
+}
+
+.proj-group-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.proj-group-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proj-group-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--fg-sec);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.proj-chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--fg-muted);
+  transition: transform 0.16s var(--ease);
+  flex-shrink: 0;
+}
+.proj-group.collapsed .proj-chevron {
+  transform: rotate(-90deg);
+}
+.proj-group.collapsed .proj-group-body {
+  display: none;
+}
+
+.proj-group-body {
+  padding: 0 16px 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.sub-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  color: var(--fg-muted);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
 .step-chart-wrap {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1526,6 +1614,31 @@ body.is-loading .view-panel > .skel-view,
 
   <!-- TAB 4: SESSIONS -->
   <div class="view-panel hide" id="panel-sessions">
+    <section class="section" id="projects-section">
+      <div class="section-head">
+        <span class="section-title">Project token usage</span>
+        <span class="section-meta" id="projects-meta"></span>
+      </div>
+      <div class="hbar-list" id="projects-chart"></div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th class="num">Sessions</th>
+              <th class="num">Subagents</th>
+              <th class="num">Turns</th>
+              <th class="num">Total</th>
+              <th class="num">Hit</th>
+              <th class="num">Share</th>
+            </tr>
+          </thead>
+          <tbody id="projects-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager-row" id="projects-pager"></div>
+    </section>
+
     <section class="section">
       <div class="section-head">
         <span class="section-title">Sessions</span>
@@ -1536,18 +1649,105 @@ body.is-loading .view-panel > .skel-view,
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
-            <input class="search-input" id="search-input" type="search" placeholder="Search sessions" aria-label="Search sessions" />
+            <input class="search-input" id="search-input" type="search" placeholder="Search sessions, projects, subagents" aria-label="Search sessions" />
           </div>
         </div>
       </div>
-      <div class="filter-row" style="margin-bottom:10px">
-        <div id="session-sort-pills" style="display:flex;flex-wrap:wrap;gap:4px">
-          <button class="pill-btn active" data-sort="tokens" type="button">Tokens</button>
-          <button class="pill-btn" data-sort="time" type="button">Recent</button>
-          <button class="pill-btn" data-sort="turns" type="button">Turns</button>
-          <button class="pill-btn" data-sort="hit" type="button">Cache hit %</button>
+      <div class="filter-row">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+          <div id="session-sort-pills" style="display:flex;flex-wrap:wrap;gap:4px">
+            <button class="pill-btn active" data-sort="tokens" type="button">Tokens</button>
+            <button class="pill-btn" data-sort="time" type="button">Recent</button>
+            <button class="pill-btn" data-sort="turns" type="button">Turns</button>
+            <button class="pill-btn" data-sort="hit" type="button">Cache hit %</button>
+          </div>
+          <div id="session-mode-pills" style="display:flex;gap:4px">
+            <button class="pill-btn active" data-mode="grouped" type="button">By project</button>
+            <button class="pill-btn" data-mode="flat" type="button">Flat</button>
+          </div>
         </div>
         <span class="section-meta" id="sessions-count-meta"></span>
+      </div>
+      <div id="sessions-grouped-wrap" class="proj-groups"></div>
+      <div id="sessions-flat-wrap" class="hide">
+        <div class="tbl-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Session</th>
+                <th>Project</th>
+                <th>Model</th>
+                <th class="num sortable" data-sort-col="time">Last active</th>
+                <th class="num sortable" data-sort-col="turns">Turns</th>
+                <th class="num sortable" data-sort-col="tokens">Total</th>
+                <th class="num sortable" data-sort-col="hit">Hit</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pager-row" id="sessions-pager"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- DEDICATED PROJECT ANALYTICS PAGE (#/project/<name>) -->
+  <div class="view-panel hide" id="panel-project-detail">
+    <div class="back-bar">
+      <div class="back-left">
+        <button class="back-btn" id="btn-back-projects" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span>Projects &amp; Sessions</span>
+        </button>
+        <span class="section-meta" id="proj-page-crumb">Project analytics</span>
+      </div>
+    </div>
+
+    <section class="section">
+      <div class="sess-detail-head" style="align-items:flex-start;flex-direction:column;gap:8px;margin-bottom:0">
+        <div class="sess-page-title" id="proj-detail-title">Project</div>
+        <div class="sess-detail-meta" id="proj-detail-meta"></div>
+      </div>
+      <div class="stat-bar" id="proj-detail-kpis"></div>
+      <div id="proj-detail-ctx"></div>
+    </section>
+
+    <section class="section hide" id="proj-models-card">
+      <div class="section-head">
+        <span class="section-title">Models in this project</span>
+        <span class="section-meta" id="proj-models-meta"></span>
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th class="num">Sessions</th>
+              <th class="num">Turns</th>
+              <th class="num">Total</th>
+              <th class="num">Hit</th>
+              <th class="num">Share</th>
+            </tr>
+          </thead>
+          <tbody id="proj-models-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section hide" id="proj-sessions-chart-card">
+      <div class="section-head">
+        <span class="section-title">Token share by session</span>
+        <span class="section-meta" id="proj-sessions-chart-meta"></span>
+      </div>
+      <div class="hbar-list" id="proj-sessions-chart"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <span class="section-title">Sessions in this project</span>
+        <span class="section-meta" id="proj-sessions-meta"></span>
       </div>
       <div class="tbl-scroll">
         <table>
@@ -1555,16 +1755,15 @@ body.is-loading .view-panel > .skel-view,
             <tr>
               <th>Session</th>
               <th>Model</th>
-              <th class="num sortable" data-sort-col="time">Last active</th>
-              <th class="num sortable" data-sort-col="turns">Turns</th>
-              <th class="num sortable" data-sort-col="tokens">Total</th>
-              <th class="num sortable" data-sort-col="hit">Hit</th>
+              <th class="num">Last active</th>
+              <th class="num">Turns</th>
+              <th class="num">Total</th>
+              <th class="num">Hit</th>
             </tr>
           </thead>
-          <tbody id="sessions-tbody"></tbody>
+          <tbody id="proj-sessions-tbody"></tbody>
         </table>
       </div>
-      <div class="pager-row" id="sessions-pager"></div>
     </section>
   </div>
 
@@ -1692,6 +1891,28 @@ body.is-loading .view-panel > .skel-view,
       <div class="pager-row" id="sess-tools-pager"></div>
     </section>
 
+    <section class="section hide" id="sess-subagents-card">
+      <div class="section-head">
+        <span class="section-title">Subagents in this session</span>
+        <span class="section-meta" id="sess-subagents-meta"></span>
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Subagent</th>
+              <th>Role</th>
+              <th>Model</th>
+              <th class="num">Turns</th>
+              <th class="num">Total</th>
+              <th class="num">Hit</th>
+            </tr>
+          </thead>
+          <tbody id="sess-subagents-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="section hide" id="sess-models-card">
       <div class="section-head">
         <span class="section-title">Models in this session</span>
@@ -1810,6 +2031,10 @@ body.is-loading .view-panel > .skel-view,
     skillQuery: '',
     sessionSort: 'tokens',
     sessionSortDir: 'desc',
+    sessionViewMode: 'grouped',
+    activeProject: '',
+    projectsAll: false,
+    collapsedProjects: {},
     sessionsLimit: 40,
     stepsLimit: 30,
     stepsOrder: 'desc',
@@ -2281,6 +2506,166 @@ body.is-loading .view-panel > .skel-view,
     return new Date(ms).toLocaleDateString();
   }
 
+  function fmtProjName(raw) {
+    if (!raw || !String(raw).trim()) return 'No project';
+    try { return decodeURIComponent(String(raw).trim()); } catch (_) { return String(raw).trim(); }
+  }
+
+  function renderProjectDetail(snap) {
+    const rawName = state.activeProject || '';
+    const dispName = fmtProjName(rawName);
+    el('proj-page-crumb').textContent = dispName;
+    el('proj-detail-title').textContent = dispName;
+
+    const allProjects = (snap && snap.projects) || [];
+    const proj = allProjects.find((p) => p.project_name === rawName || (rawName === 'No project' && p.is_unassigned));
+    const allGrouped = (snap && snap.groupedSessions) || [];
+    const projSessions = allGrouped.filter((g) => {
+      const gp = (g.project_name && g.project_name.trim()) ? g.project_name.trim() : 'No project';
+      return gp === rawName;
+    });
+
+    const totalTok = (o) => {
+      const t = (o && o.totals) || {};
+      return (t.new_input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_creation_tokens || 0) + (t.total_output_tokens || 0);
+    };
+
+    if (!proj && !projSessions.length) {
+      el('proj-detail-meta').innerHTML = '<span>No matching sessions in current time period</span>';
+      el('proj-detail-kpis').innerHTML = '';
+      el('proj-detail-ctx').innerHTML = '';
+      el('proj-models-card').classList.add('hide');
+      el('proj-sessions-chart-card').classList.add('hide');
+      el('proj-sessions-meta').textContent = '0 sessions';
+      el('proj-sessions-tbody').innerHTML = '<tr><td colspan="6" class="empty-msg">No sessions found</td></tr>';
+      return;
+    }
+
+    const t = proj ? (proj.totals || {}) : {
+      new_input_tokens: projSessions.reduce((a, s) => a + ((s.totals && s.totals.new_input_tokens) || 0), 0),
+      cache_read_tokens: projSessions.reduce((a, s) => a + ((s.totals && s.totals.cache_read_tokens) || 0), 0),
+      cache_creation_tokens: projSessions.reduce((a, s) => a + ((s.totals && s.totals.cache_creation_tokens) || 0), 0),
+      thinking_tokens: projSessions.reduce((a, s) => a + ((s.totals && s.totals.thinking_tokens) || 0), 0),
+      candidate_tokens: projSessions.reduce((a, s) => a + ((s.totals && s.totals.candidate_tokens) || 0), 0),
+      total_output_tokens: projSessions.reduce((a, s) => a + ((s.totals && s.totals.total_output_tokens) || 0), 0),
+    };
+    const tot = (t.new_input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_creation_tokens || 0) + (t.total_output_tokens || 0);
+    const turns = proj ? proj.turns : projSessions.reduce((a, s) => a + (s.turns || 0), 0);
+    const subs = proj ? proj.subagent_count : projSessions.reduce((a, s) => a + (s.subagent_count || 0), 0);
+    const denom = (t.new_input_tokens || 0) + (t.cache_read_tokens || 0);
+    const hitPct = proj && proj.cache_hit_pct != null ? proj.cache_hit_pct : (denom > 0 ? (t.cache_read_tokens / denom) * 100 : null);
+    const lastMs = proj ? proj.last_activity_at : Math.max(0, ...projSessions.map((s) => s.last_activity_at || 0));
+
+    const metaParts = [
+      '<span class="src-badge">' + projSessions.length + (projSessions.length === 1 ? ' session' : ' sessions') + '</span>',
+    ];
+    if (subs > 0) metaParts.push('<span class="src-badge">' + subs + (subs === 1 ? ' subagent' : ' subagents') + '</span>');
+    metaParts.push('<span>' + fmtNum(turns) + ' turns' + (turns > 0 ? (' · ~' + fmtNum(Math.round(tot / turns)) + '/turn') : '') + '</span>');
+    if (proj && proj.share_pct != null) metaParts.push('<span>' + proj.share_pct.toFixed(1) + '% of all tokens</span>');
+    if (lastMs) metaParts.push('<span>' + esc(fmtAgo(lastMs)) + '</span>');
+    el('proj-detail-meta').innerHTML = metaParts.join('');
+
+    el('proj-detail-kpis').innerHTML = [
+      [fmtNum(tot), 'Total tokens'],
+      [fmtNum(t.new_input_tokens || 0), 'New input'],
+      [fmtNum(t.cache_read_tokens || 0), 'Cache read'],
+      [fmtNum(t.total_output_tokens || 0), 'Output'],
+      [fmtNum(t.thinking_tokens || 0), 'Thinking'],
+      [hitPct != null ? hitPct.toFixed(1) + '%' : '-', 'Cache hit rate'],
+    ].map(([v, l]) =>
+      '<div class="stat-item"><div class="stat-val">' + esc(v) +
+      '</div><div class="stat-label">' + esc(l) + '</div></div>'
+    ).join('');
+
+    const parts = [
+      ['Cache read', t.cache_read_tokens || 0, 'var(--accent)'],
+      ['New input', t.new_input_tokens || 0, 'var(--accent-3)'],
+      ['Candidate out', t.candidate_tokens || 0, 'var(--fg-sec)'],
+      ['Thinking', t.thinking_tokens || 0, 'var(--warn)'],
+    ].filter((p) => p[1] > 0);
+    const pSum = Math.max(1, parts.reduce((a, p) => a + p[1], 0));
+    const segs = parts.map(([lbl, val, col]) => {
+      const w = (val / pSum) * 100;
+      return '<div class="ctx-seg" style="width:' + w.toFixed(2) + '%;background:' + col + '" title="' + esc(lbl + ': ' + fmtNum(val) + ' (' + w.toFixed(1) + '%)') + '"></div>';
+    }).join('');
+    const leg = parts.map(([lbl, val, col]) => {
+      const w = (val / pSum) * 100;
+      return '<span class="ctx-leg-item"><span class="ctx-dot" style="background:' + col + '"></span><span>' + esc(lbl) + ' ' + fmtNum(val) + ' (' + w.toFixed(1) + '%)</span></span>';
+    }).join('');
+    el('proj-detail-ctx').innerHTML = parts.length ? ('<div class="ctx-stack">' + segs + '</div><div class="ctx-legend">' + leg + '</div>') : '';
+
+    // Models breakdown across this project's sessions
+    const byModel = new Map();
+    for (const s of projSessions) {
+      const m = s.dominant_model || 'unknown';
+      const cur = byModel.get(m) || { model: m, sessions: 0, turns: 0, inp: 0, cache: 0, tot: 0 };
+      const st = s.totals || {};
+      cur.sessions += 1;
+      cur.turns += s.turns || 0;
+      cur.inp += st.new_input_tokens || 0;
+      cur.cache += st.cache_read_tokens || 0;
+      cur.tot += totalTok(s);
+      byModel.set(m, cur);
+    }
+    const modelList = Array.from(byModel.values()).sort((a, b) => b.tot - a.tot);
+    const modelsCard = el('proj-models-card');
+    if (modelList.length) {
+      modelsCard.classList.remove('hide');
+      el('proj-models-meta').textContent = modelList.length + (modelList.length === 1 ? ' model' : ' models');
+      el('proj-models-tbody').innerHTML = modelList.map((m) => {
+        const mh = (m.inp + m.cache) > 0 ? ((m.cache / (m.inp + m.cache)) * 100).toFixed(1) + '%' : '-';
+        const ms = tot > 0 ? ((m.tot / tot) * 100).toFixed(1) + '%' : '-';
+        return '<tr>' +
+          '<td class="trunc model-col">' + esc(m.model) + '</td>' +
+          '<td class="num">' + fmtNum(m.sessions) + '</td>' +
+          '<td class="num">' + fmtNum(m.turns) + '</td>' +
+          '<td class="num">' + fmtNum(m.tot) + '</td>' +
+          '<td class="num">' + mh + '</td>' +
+          '<td class="num">' + ms + '</td>' +
+        '</tr>';
+      }).join('');
+    } else {
+      modelsCard.classList.add('hide');
+    }
+
+    // Sort sessions inside project by total tokens desc
+    const sorted = projSessions.slice().sort((a, b) => totalTok(b) - totalTok(a));
+    const chartCard = el('proj-sessions-chart-card');
+    if (sorted.length) {
+      chartCard.classList.remove('hide');
+      el('proj-sessions-chart-meta').textContent = 'top ' + Math.min(8, sorted.length) + ' of ' + sorted.length;
+      renderHbars('proj-sessions-chart', sorted.slice(0, 8).map((s) => {
+        const st = totalTok(s);
+        const pct = tot > 0 ? ((st / tot) * 100).toFixed(1) : '0.0';
+        return {
+          label: s.title || s.conversation_id.slice(0, 8),
+          value: st,
+          display: fmtNum(st) + ' (' + pct + '%)',
+        };
+      }));
+    } else {
+      chartCard.classList.add('hide');
+    }
+
+    el('proj-sessions-meta').textContent = sorted.length + (sorted.length === 1 ? ' session' : ' sessions');
+    el('proj-sessions-tbody').innerHTML = sorted.map((s) => {
+      const st = totalTok(s);
+      const label = s.title || s.conversation_id.slice(0, 8);
+      const subBadge = s.subagent_count > 0 ? '<span class="sub-pill">' + s.subagent_count + (s.subagent_count === 1 ? ' subagent' : ' subagents') + '</span>' : '';
+      return '<tr class="clickable" data-pconv="' + esc(s.conversation_id) + '">' +
+        '<td class="trunc" title="' + esc(s.conversation_id) + '">' + esc(label) + subBadge + '</td>' +
+        '<td class="trunc model-col">' + esc(s.dominant_model || '-') + '</td>' +
+        '<td class="num">' + esc(fmtAgo(s.last_activity_at)) + '</td>' +
+        '<td class="num">' + fmtNum(s.turns) + '</td>' +
+        '<td class="num">' + fmtNum(st) + '</td>' +
+        '<td class="num">' + (s.cache_hit_pct != null ? s.cache_hit_pct.toFixed(1) + '%' : '-') + '</td>' +
+      '</tr>';
+    }).join('');
+    el('proj-sessions-tbody').querySelectorAll('tr[data-pconv]').forEach((tr) => {
+      tr.onclick = () => openSessionPage(tr.dataset.pconv);
+    });
+  }
+
   function renderSessionDetail(snap) {
     const s = snap && snap.activeSessionSummary;
     const copyBtn = el('btn-copy-sess-id');
@@ -2305,6 +2690,7 @@ body.is-loading .view-panel > .skel-view,
       el('sess-detail-kpis').innerHTML = '';
       el('sess-detail-ctx').innerHTML = '';
       el('sess-chart-card').classList.add('hide');
+      el('sess-subagents-card').classList.add('hide');
       el('sess-models-card').classList.add('hide');
       el('sess-breakdown-card').classList.add('hide');
       el('sess-plugins-card').classList.add('hide');
@@ -2314,21 +2700,73 @@ body.is-loading .view-panel > .skel-view,
       return;
     }
 
-    const t = s.totals || {};
+    const t = s.rolled_up_totals || s.totals || {};
+    const dispTurns = s.rolled_up_turns != null ? s.rolled_up_turns : s.turns;
+    const dispHit = s.rolled_up_cache_hit_pct != null ? s.rolled_up_cache_hit_pct : s.cache_hit_pct;
     const tot = (t.new_input_tokens || 0) + (t.cache_read_tokens || 0) + (t.cache_creation_tokens || 0) + (t.total_output_tokens || 0);
-    const avgPerTurn = s.turns > 0 ? Math.round(tot / s.turns) : 0;
+    const avgPerTurn = dispTurns > 0 ? Math.round(tot / dispTurns) : 0;
     el('sess-detail-title').textContent = s.title || s.conversation_id.slice(0, 8);
+
+    // Smart back button: parent session if viewing a subagent, else project page if came from one.
+    const backBtn = el('btn-back-sessions');
+    if (backBtn) {
+      const span = backBtn.querySelector('span');
+      if (s.parent_conversation_id) {
+        if (span) span.textContent = s.parent_title ? ('Parent: ' + s.parent_title.slice(0, 24)) : 'Parent session';
+        backBtn.onclick = () => openSessionPage(s.parent_conversation_id);
+      } else if (s.project_name && s.project_name.trim()) {
+        const pn = s.project_name.trim();
+        if (span) span.textContent = fmtProjName(pn);
+        backBtn.onclick = () => openProjectPage(pn);
+      } else {
+        if (span) span.textContent = 'Projects & Sessions';
+        backBtn.onclick = () => showView('sessions', true);
+      }
+    }
+
     const metaParts = [];
     if (s.dominant_model) metaParts.push('<span class="src-badge">' + esc(s.dominant_model) + '</span>');
     if (s.project_name) metaParts.push('<span class="src-badge">' + esc(s.project_name) + '</span>');
     if (Array.isArray(s.client_surfaces) && s.client_surfaces.length) metaParts.push('<span class="src-badge">' + esc(s.client_surfaces.join(', ')) + '</span>');
     if (s.agent_name) metaParts.push('<span class="src-badge">subagent: ' + esc(s.agent_name) + '</span>');
+    if (s.subagent_count > 0) {
+      const dt = s.direct_totals || {};
+      const st = s.subagent_totals || {};
+      const dTot = (dt.new_input_tokens || 0) + (dt.cache_read_tokens || 0) + (dt.cache_creation_tokens || 0) + (dt.total_output_tokens || 0);
+      const sTot = (st.new_input_tokens || 0) + (st.cache_read_tokens || 0) + (st.cache_creation_tokens || 0) + (st.total_output_tokens || 0);
+      metaParts.push('<span>Own: ' + fmtNum(dTot) + ' · Subagents: ' + fmtNum(sTot) + ' (' + s.subagent_count + ')</span>');
+    }
     if (s.checkpoints) metaParts.push('<span>' + s.checkpoints + ' checkpoints</span>');
-    metaParts.push('<span>' + fmtNum(s.turns) + ' turns · ~' + fmtNum(avgPerTurn) + '/turn</span>');
+    metaParts.push('<span>' + fmtNum(dispTurns) + ' turns · ~' + fmtNum(avgPerTurn) + '/turn</span>');
     if (s.last_activity_at) metaParts.push('<span>' + esc(fmtAgo(s.last_activity_at)) + '</span>');
     el('sess-detail-meta').innerHTML = metaParts.join('');
 
-    const hitStr = s.cache_hit_pct != null ? s.cache_hit_pct.toFixed(1) + '%' : '-';
+    const subList = s.subagents || [];
+    const subCard = el('sess-subagents-card');
+    if (subList.length) {
+      subCard.classList.remove('hide');
+      el('sess-subagents-meta').textContent = subList.length + (subList.length === 1 ? ' subagent' : ' subagents');
+      el('sess-subagents-tbody').innerHTML = subList.map((sub) => {
+        const st = sub.totals || {};
+        const stot = (st.new_input_tokens || 0) + (st.cache_read_tokens || 0) + (st.cache_creation_tokens || 0) + (st.total_output_tokens || 0);
+        const label = sub.title || sub.conversation_id.slice(0, 8);
+        return '<tr class="clickable" data-subconv="' + esc(sub.conversation_id) + '">' +
+          '<td class="trunc">' + esc(label) + '</td>' +
+          '<td><span class="src-badge">' + esc(sub.agent_name || 'subagent') + '</span></td>' +
+          '<td class="trunc model-col">' + esc(sub.dominant_model || '-') + '</td>' +
+          '<td class="num">' + fmtNum(sub.turns) + '</td>' +
+          '<td class="num">' + fmtNum(stot) + '</td>' +
+          '<td class="num">' + (sub.cache_hit_pct != null ? sub.cache_hit_pct.toFixed(1) + '%' : '-') + '</td>' +
+        '</tr>';
+      }).join('');
+      el('sess-subagents-tbody').querySelectorAll('tr[data-subconv]').forEach((tr) => {
+        tr.onclick = () => openSessionPage(tr.dataset.subconv);
+      });
+    } else {
+      subCard.classList.add('hide');
+    }
+
+    const hitStr = dispHit != null ? dispHit.toFixed(1) + '%' : '-';
     el('sess-detail-kpis').innerHTML = [
       [fmtNum(tot), 'Total tokens'],
       [fmtNum(t.new_input_tokens || 0), 'New input'],
@@ -2436,7 +2874,7 @@ body.is-loading .view-panel > .skel-view,
 
     // Per-session context, plugins, MCP, skills, and tools distribution
     const rep = snap.contextReport;
-    const sessTurns = s.turns || 0;
+    const sessTurns = dispTurns || 0;
     const breakdownCard = el('sess-breakdown-card');
     if (ctx && ctx.cascade_id === s.conversation_id && Array.isArray(ctx.groups) && ctx.groups.length) {
       breakdownCard.classList.remove('hide');
@@ -2592,9 +3030,10 @@ body.is-loading .view-panel > .skel-view,
   }
 
   function renderSessions(snap) {
-    const raw = ((snap && snap.sessions) || []).slice();
-    const subCount = (snap && snap.subagentNodeCount) || 0;
-    el('subagents-meta').textContent = subCount + (subCount === 1 ? ' subagent' : ' subagents');
+    const raw = ((snap && snap.groupedSessions) || (snap && snap.sessions) || []).slice();
+    const projects = (snap && snap.projects) || [];
+    const totalSubs = raw.reduce((a, g) => a + (g.subagent_count || 0), 0);
+    el('subagents-meta').textContent = raw.length + ' chats · ' + totalSubs + (totalSubs === 1 ? ' subagent rolled in' : ' subagents rolled in');
 
     const totalTok = (s) => {
       const t = s.totals || {};
@@ -2609,10 +3048,128 @@ body.is-loading .view-panel > .skel-view,
     const mul = state.sessionSortDir === 'asc' ? 1 : -1;
     raw.sort((a, b) => (keyVal(a) - keyVal(b)) * mul);
 
-    el('sessions-count-meta').textContent = raw.length + ' sessions';
+    // Project token usage section (same clarity as sessions)
+    const projSec = el('projects-section');
+    if (projects.length) {
+      projSec.classList.remove('hide');
+      el('projects-meta').textContent = projects.length + (projects.length === 1 ? ' project' : ' projects');
+      renderHbars('projects-chart', projects.slice(0, 8).map((p) => {
+        const pt = totalTok(p);
+        return {
+          label: fmtProjName(p.project_name),
+          value: pt,
+          display: fmtNum(pt) + ' (' + (p.share_pct != null ? p.share_pct.toFixed(1) : '0') + '%)',
+        };
+      }));
+      const pShown = state.projectsAll ? projects.length : Math.min(projects.length, 10);
+      el('projects-tbody').innerHTML = projects.slice(0, pShown).map((p) => {
+        const pt = totalTok(p);
+        return '<tr class="clickable" data-proj="' + esc(p.project_name) + '">' +
+          '<td class="trunc">' + esc(fmtProjName(p.project_name)) + '</td>' +
+          '<td class="num">' + fmtNum(p.session_count) + '</td>' +
+          '<td class="num">' + fmtNum(p.subagent_count) + '</td>' +
+          '<td class="num">' + fmtNum(p.turns) + '</td>' +
+          '<td class="num">' + fmtNum(pt) + '</td>' +
+          '<td class="num">' + (p.cache_hit_pct != null ? p.cache_hit_pct.toFixed(1) + '%' : '-') + '</td>' +
+          '<td class="num">' + (p.share_pct != null ? p.share_pct.toFixed(1) + '%' : '-') + '</td>' +
+        '</tr>';
+      }).join('');
+      el('projects-tbody').querySelectorAll('tr[data-proj]').forEach((tr) => {
+        tr.onclick = () => openProjectPage(tr.dataset.proj);
+      });
+      const pp = el('projects-pager');
+      if (projects.length > 10) {
+        pp.innerHTML = '<span class="section-meta">Showing ' + pShown + ' of ' + projects.length + ' projects</span>' +
+          '<button class="btn" id="btn-proj-toggle" type="button">' + (state.projectsAll ? 'Collapse to 10' : 'Show all (' + projects.length + ')') + '</button>';
+        el('btn-proj-toggle').onclick = () => { state.projectsAll = !state.projectsAll; renderSessions(snap); };
+      } else {
+        pp.innerHTML = '';
+      }
+    } else {
+      projSec.classList.add('hide');
+    }
+
+    el('sessions-count-meta').textContent = raw.length + (raw.length === 1 ? ' session' : ' sessions');
+    const groupedWrap = el('sessions-grouped-wrap');
+    const flatWrap = el('sessions-flat-wrap');
+    const isGrouped = state.sessionViewMode !== 'flat';
+    groupedWrap.classList.toggle('hide', !isGrouped);
+    flatWrap.classList.toggle('hide', isGrouped);
+
     if (!raw.length) {
-      el('sessions-tbody').innerHTML = '<tr><td colspan="6" class="empty-msg">No matching sessions</td></tr>';
+      groupedWrap.innerHTML = '<div class="empty-msg">No matching sessions</div>';
+      el('sessions-tbody').innerHTML = '<tr><td colspan="7" class="empty-msg">No matching sessions</td></tr>';
       el('sessions-pager').innerHTML = '';
+      return;
+    }
+
+    if (isGrouped) {
+      const groups = new Map();
+      for (const s of raw) {
+        const pn = (s.project_name && s.project_name.trim()) ? s.project_name.trim() : 'No project';
+        if (!groups.has(pn)) groups.set(pn, { name: pn, unassigned: pn === 'No project', items: [], tokens: 0, subs: 0, inp: 0, cache: 0 });
+        const g = groups.get(pn);
+        const t = s.totals || {};
+        g.items.push(s);
+        g.tokens += totalTok(s);
+        g.subs += s.subagent_count || 0;
+        g.inp += t.new_input_tokens || 0;
+        g.cache += t.cache_read_tokens || 0;
+      }
+      const orderedGroups = Array.from(groups.values()).sort((a, b) => {
+        if (a.unassigned !== b.unassigned) return a.unassigned ? 1 : -1;
+        return b.tokens - a.tokens;
+      });
+      groupedWrap.innerHTML = orderedGroups.map((g) => {
+        const collapsed = Boolean(state.collapsedProjects[g.name]);
+        const hit = (g.inp + g.cache) > 0 ? ((g.cache / (g.inp + g.cache)) * 100).toFixed(1) + '%' : '-';
+        const rowsHtml = g.items.map((s) => {
+          const tot = totalTok(s);
+          const label = s.title || (s.conversation_id ? s.conversation_id.slice(0, 8) : 'Untitled');
+          const subBadge = s.subagent_count > 0 ? '<span class="sub-pill">' + s.subagent_count + (s.subagent_count === 1 ? ' subagent' : ' subagents') + '</span>' : '';
+          return '<tr class="clickable" data-conv="' + esc(s.conversation_id) + '">' +
+            '<td class="trunc" title="' + esc(s.conversation_id) + '">' + esc(label) + subBadge + '</td>' +
+            '<td class="trunc model-col">' + esc(s.dominant_model || '-') + '</td>' +
+            '<td class="num">' + esc(fmtAgo(s.last_activity_at)) + '</td>' +
+            '<td class="num">' + fmtNum(s.turns) + '</td>' +
+            '<td class="num">' + fmtNum(tot) + '</td>' +
+            '<td class="num">' + (s.cache_hit_pct != null ? s.cache_hit_pct.toFixed(1) + '%' : '-') + '</td>' +
+          '</tr>';
+        }).join('');
+        return '<div class="proj-group' + (collapsed ? ' collapsed' : '') + '" data-proj="' + esc(g.name) + '">' +
+          '<button class="proj-group-head" type="button" data-toggle-proj="' + esc(g.name) + '">' +
+            '<div class="proj-group-left">' +
+              '<svg class="proj-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' +
+              '<span class="proj-group-title" data-open-proj="' + esc(g.name) + '" title="Open project analytics page" style="text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px">' + esc(fmtProjName(g.name)) + '</span>' +
+              '<span class="section-meta">' + g.items.length + (g.items.length === 1 ? ' session' : ' sessions') + (g.subs ? ' · ' + g.subs + (g.subs === 1 ? ' subagent' : ' subagents') : '') + '</span>' +
+            '</div>' +
+            '<div class="proj-group-right">' +
+              '<span>' + fmtNum(g.tokens) + '</span>' +
+              '<span class="section-meta">' + hit + '</span>' +
+            '</div>' +
+          '</button>' +
+          '<div class="proj-group-body"><div class="tbl-scroll"><table>' +
+            '<thead><tr><th>Session</th><th>Model</th><th class="num">Last active</th><th class="num">Turns</th><th class="num">Total</th><th class="num">Hit</th></tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table></div></div>' +
+        '</div>';
+      }).join('');
+      groupedWrap.querySelectorAll('[data-open-proj]').forEach((elTitle) => {
+        elTitle.onclick = (e) => {
+          e.stopPropagation();
+          openProjectPage(elTitle.dataset.openProj);
+        };
+      });
+      groupedWrap.querySelectorAll('button[data-toggle-proj]').forEach((btn) => {
+        btn.onclick = () => {
+          const pn = btn.dataset.toggleProj;
+          state.collapsedProjects[pn] = !state.collapsedProjects[pn];
+          btn.closest('.proj-group').classList.toggle('collapsed', state.collapsedProjects[pn]);
+        };
+      });
+      groupedWrap.querySelectorAll('tr[data-conv]').forEach((tr) => {
+        tr.onclick = () => openSessionPage(tr.dataset.conv);
+      });
       return;
     }
 
@@ -2620,9 +3177,11 @@ body.is-loading .view-panel > .skel-view,
     el('sessions-tbody').innerHTML = raw.slice(0, shown).map((s) => {
       const tot = totalTok(s);
       const label = s.title || (s.conversation_id ? s.conversation_id.slice(0, 8) : 'Untitled');
+      const subBadge = s.subagent_count > 0 ? '<span class="sub-pill">' + s.subagent_count + ' sub</span>' : '';
       const sel = state.conversationId === s.conversation_id ? ' selected-row' : '';
       return '<tr class="clickable' + sel + '" data-conv="' + esc(s.conversation_id) + '">' +
-        '<td class="trunc" title="' + esc(s.conversation_id) + '">' + esc(label) + '</td>' +
+        '<td class="trunc" title="' + esc(s.conversation_id) + '">' + esc(label) + subBadge + '</td>' +
+        '<td class="trunc model-col">' + esc((s.project_name && s.project_name.trim()) ? s.project_name : 'No project') + '</td>' +
         '<td class="trunc model-col">' + esc(s.dominant_model || '-') + '</td>' +
         '<td class="num">' + esc(fmtAgo(s.last_activity_at)) + '</td>' +
         '<td class="num">' + fmtNum(s.turns) + '</td>' +
@@ -2673,7 +3232,7 @@ body.is-loading .view-panel > .skel-view,
     if (!snap) return;
     document.body.classList.remove('is-loading');
     const detailPanel = el('panel-session-detail');
-    if (detailPanel && snap.activeSessionSummary && snap.activeSessionSummary.conversation_id === state.conversationId) {
+    if (detailPanel) {
       detailPanel.classList.remove('is-loading');
     }
     state.latestSnapshot = snap;
@@ -2697,6 +3256,7 @@ body.is-loading .view-panel > .skel-view,
     renderSkillsPanel(snap);
     renderToolsPanel(snap);
     renderSessions(snap);
+    if (state.view === 'project-detail') renderProjectDetail(snap);
     renderTips(snap);
   }
 
@@ -2751,6 +3311,8 @@ body.is-loading .view-panel > .skel-view,
       scheduleNextPoll(Boolean(snap && snap.active));
     } catch (err) {
       document.body.classList.remove('is-loading');
+      const dp = el('panel-session-detail');
+      if (dp) dp.classList.remove('is-loading');
       setStatus('error', 'err');
       scheduleNextPoll(false);
     } finally {
@@ -2820,12 +3382,12 @@ body.is-loading .view-panel > .skel-view,
     else callMcpSnapshot(forceSync);
   }
 
-  // View tabs & hash routing (#/overview, #/skills, #/tools, #/sessions, #/models, #/session/<id>)
-  const VIEW_PANELS = ['overview', 'skills', 'tools', 'sessions', 'models', 'session-detail'];
+  // View tabs & hash routing (#/overview, #/skills, #/tools, #/sessions, #/models, #/project/<name>, #/session/<id>)
+  const VIEW_PANELS = ['overview', 'skills', 'tools', 'sessions', 'models', 'project-detail', 'session-detail'];
 
   function showView(view, updateHash) {
     state.view = view;
-    const activeTab = view === 'session-detail' ? 'sessions' : view;
+    const activeTab = (view === 'session-detail' || view === 'project-detail') ? 'sessions' : view;
     el('view-nav').querySelectorAll('.view-tab').forEach((b) => {
       b.classList.toggle('active', b.dataset.view === activeTab);
     });
@@ -2834,12 +3396,22 @@ body.is-loading .view-panel > .skel-view,
       if (panel) panel.classList.toggle('hide', name !== view);
     });
     if (updateHash) {
-      const target = view === 'session-detail' && state.conversationId
-        ? '#/session/' + encodeURIComponent(state.conversationId)
-        : '#/' + view;
+      let target = '#/' + view;
+      if (view === 'session-detail' && state.conversationId) {
+        target = '#/session/' + encodeURIComponent(state.conversationId);
+      } else if (view === 'project-detail' && state.activeProject) {
+        target = '#/project/' + encodeURIComponent(state.activeProject);
+      }
       if (window.location.hash !== target) window.location.hash = target;
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function openProjectPage(name) {
+    if (!name) return;
+    state.activeProject = name;
+    showView('project-detail', true);
+    if (state.latestSnapshot) renderProjectDetail(state.latestSnapshot);
   }
 
   function openSessionPage(id) {
@@ -2864,6 +3436,15 @@ body.is-loading .view-panel > .skel-view,
 
   function applyHashRoute() {
     const h = (window.location.hash || '').replace(/^#\/?/, '');
+    if (h.startsWith('project/')) {
+      const name = decodeURIComponent(h.slice('project/'.length)).trim();
+      if (name) {
+        state.activeProject = name;
+        showView('project-detail', false);
+        if (state.latestSnapshot) renderProjectDetail(state.latestSnapshot);
+        return;
+      }
+    }
     if (h.startsWith('session/')) {
       const id = decodeURIComponent(h.slice('session/'.length)).trim();
       if (id) {
@@ -2890,6 +3471,7 @@ body.is-loading .view-panel > .skel-view,
   });
 
   el('btn-back-sessions').onclick = () => showView('sessions', true);
+  el('btn-back-projects').onclick = () => showView('sessions', true);
 
   el('steps-order-pills').querySelectorAll('.pill-btn').forEach((btn) => {
     btn.onclick = () => {
@@ -2935,6 +3517,15 @@ body.is-loading .view-panel > .skel-view,
 
   el('session-sort-pills').querySelectorAll('.pill-btn').forEach((btn) => {
     btn.onclick = () => setSessionSort(btn.dataset.sort);
+  });
+  el('session-mode-pills').querySelectorAll('.pill-btn').forEach((btn) => {
+    btn.onclick = () => {
+      state.sessionViewMode = btn.dataset.mode;
+      el('session-mode-pills').querySelectorAll('.pill-btn').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      if (state.latestSnapshot) renderSessions(state.latestSnapshot);
+    };
   });
   document.querySelectorAll('th[data-sort-col]').forEach((th) => {
     th.onclick = () => setSessionSort(th.dataset.sortCol);

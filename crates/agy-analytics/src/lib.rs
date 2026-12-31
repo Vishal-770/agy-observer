@@ -24,8 +24,9 @@ pub use heatmap::{
 pub use html::{HtmlPayload, render_offline_html};
 pub use kpi::{KpiSummary, compute_kpi_summary};
 pub use rollups::{
-    ModelBreakdownRow, RollupGranularity, SessionDetail, SessionStepRow, SessionSummaryRow,
-    SubagentTreeNode, TimeBucketRow, compute_model_breakdown, compute_session_detail,
+    GroupedSessionRow, ModelBreakdownRow, ProjectSummaryRow, RollupGranularity, SessionDetail,
+    SessionStepRow, SessionSummaryRow, SubagentChildSummary, SubagentTreeNode, TimeBucketRow,
+    compute_grouped_sessions_and_projects, compute_model_breakdown, compute_session_detail,
     compute_subagent_trees, compute_time_rollups, compute_top_sessions,
 };
 pub use tips::{Tip, compute_tips, dismiss_tip};

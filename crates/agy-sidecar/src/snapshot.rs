@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 
 use agy_analytics::{
     HeatmapMetric, QuantizeMode, QueryFilter, SubagentTreeNode, compute_all_forecasts,
-    compute_calendar_heatmap, compute_hour_of_day_heatmap, compute_kpi_summary,
-    compute_model_breakdown, compute_session_detail, compute_subagent_trees, compute_tips,
-    compute_top_sessions,
+    compute_calendar_heatmap, compute_grouped_sessions_and_projects, compute_hour_of_day_heatmap,
+    compute_kpi_summary, compute_model_breakdown, compute_session_detail, compute_subagent_trees,
+    compute_tips, compute_top_sessions,
 };
 use agy_collect::Collector;
 use agy_core::QuotaSnapshotRecord;
@@ -131,22 +131,76 @@ pub fn build_dashboard_snapshot(
     let models = compute_model_breakdown(store, &filter, None)?;
 
     let all_sessions = compute_top_sessions(store, &filter, 2_000)?;
-    let sessions = match params.query.as_deref().map(str::trim) {
-        Some(q) if !q.is_empty() => match store.search_sessions_fts(q, 2_000) {
-            Ok(ids) => {
-                let allowed: HashSet<String> = ids.into_iter().collect();
-                all_sessions
-                    .into_iter()
-                    .filter(|s| allowed.contains(&s.conversation_id))
-                    .collect()
-            }
-            Err(_) => Vec::new(),
-        },
+    let fts_allowed: Option<HashSet<String>> = params
+        .query
+        .as_deref()
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+        .map(|q| {
+            store
+                .search_sessions_fts(q, 2_000)
+                .unwrap_or_default()
+                .into_iter()
+                .collect()
+        });
+    let sessions = match (&fts_allowed, params.query.as_deref().map(str::trim)) {
+        (Some(allowed), Some(q)) if !q.is_empty() => {
+            let ql = q.to_lowercase();
+            all_sessions
+                .into_iter()
+                .filter(|s| {
+                    allowed.contains(&s.conversation_id)
+                        || s.conversation_id.to_lowercase().contains(&ql)
+                        || s.title
+                            .as_deref()
+                            .is_some_and(|t| t.to_lowercase().contains(&ql))
+                        || s.project_name
+                            .as_deref()
+                            .is_some_and(|p| p.to_lowercase().contains(&ql))
+                        || s.dominant_model
+                            .as_deref()
+                            .is_some_and(|m| m.to_lowercase().contains(&ql))
+                })
+                .collect()
+        }
         _ => all_sessions,
     };
 
     let trees = compute_subagent_trees(store).unwrap_or_default();
     let subagent_node_count: usize = trees.iter().map(count_tree_nodes).sum();
+
+    let (all_grouped, projects) = compute_grouped_sessions_and_projects(store, &filter)?;
+    let grouped_sessions = match (&fts_allowed, params.query.as_deref().map(str::trim)) {
+        (Some(allowed), Some(q)) if !q.is_empty() => {
+            let ql = q.to_lowercase();
+            all_grouped
+                .into_iter()
+                .filter(|g| {
+                    allowed.contains(&g.conversation_id)
+                        || g.conversation_id.to_lowercase().contains(&ql)
+                        || g.title
+                            .as_deref()
+                            .is_some_and(|t| t.to_lowercase().contains(&ql))
+                        || g.project_name
+                            .as_deref()
+                            .is_some_and(|p| p.to_lowercase().contains(&ql))
+                        || g.dominant_model
+                            .as_deref()
+                            .is_some_and(|m| m.to_lowercase().contains(&ql))
+                        || g.subagents.iter().any(|s| {
+                            allowed.contains(&s.conversation_id)
+                                || s.agent_name
+                                    .as_deref()
+                                    .is_some_and(|a| a.to_lowercase().contains(&ql))
+                                || s.title
+                                    .as_deref()
+                                    .is_some_and(|t| t.to_lowercase().contains(&ql))
+                        })
+                })
+                .collect()
+        }
+        _ => all_grouped,
+    };
 
     let since_8d = now_ms - QUOTA_LOOKBACK_DAYS * 24 * 3_600_000;
     let all_snaps = store
@@ -213,9 +267,11 @@ pub fn build_dashboard_snapshot(
     let mut curr_steps: Vec<StepItem> = Vec::new();
     let mut active = false;
     let mut active_session_summary: Option<Value> = None;
+    let mut resolved_conv_id: Option<String> = active_conv_id.clone();
     if let Some(cid) = active_conv_id.as_deref()
         && let Ok(Some(detail)) = compute_session_detail(store, cid)
     {
+        resolved_conv_id = Some(detail.summary.conversation_id.clone());
         if let Some(ts) = detail.summary.last_activity_at {
             active = now_ms.saturating_sub(ts) <= 120_000;
         }
@@ -251,7 +307,7 @@ pub fn build_dashboard_snapshot(
             .collect();
     }
 
-    let (live_context, rpc_turn_usage) = if let Some(cid) = active_conv_id.as_deref() {
+    let (live_context, rpc_turn_usage) = if let Some(cid) = resolved_conv_id.as_deref() {
         let eps = discover_default_endpoints();
         LsClient::connect_first_alive(&eps)
             .and_then(|client| client.get_context_and_turn_usage(cid).ok())
@@ -266,7 +322,9 @@ pub fn build_dashboard_snapshot(
             || st.cache_read_tokens.unwrap_or(0) > 0
             || st.total_output_tokens.unwrap_or(0) > 0
     });
+    let mut rpc_enriched = false;
     if !local_has_tokens && !rpc_turn_usage.is_empty() {
+        rpc_enriched = true;
         let mut model_counts: std::collections::HashMap<String, usize> =
             std::collections::HashMap::new();
         let mut new_in: i64 = 0;
@@ -354,6 +412,39 @@ pub fn build_dashboard_snapshot(
         }
     }
 
+    // Attach rolled-up subagent info (or parent link) from UNFILTERED hierarchy using full UUID.
+    if let (Some(cid), Some(summary_val)) =
+        (resolved_conv_id.as_deref(), active_session_summary.as_mut())
+        && let Some(obj) = summary_val.as_object_mut()
+    {
+        let (unfiltered_grouped, _) =
+            compute_grouped_sessions_and_projects(store, &QueryFilter::default())
+                .unwrap_or_default();
+        if let Some(g) = unfiltered_grouped.iter().find(|g| g.conversation_id == cid) {
+            obj.insert("subagent_count".to_string(), json!(g.subagent_count));
+            obj.insert("subagents".to_string(), json!(g.subagents));
+            // Do not clobber RPC-recovered legacy `.pb` totals with DB zeros.
+            if !rpc_enriched {
+                obj.insert("direct_totals".to_string(), json!(g.direct_totals));
+                obj.insert("subagent_totals".to_string(), json!(g.subagent_totals));
+                obj.insert("rolled_up_totals".to_string(), json!(g.totals));
+                obj.insert("rolled_up_turns".to_string(), json!(g.turns));
+                obj.insert(
+                    "rolled_up_cache_hit_pct".to_string(),
+                    json!(g.cache_hit_pct),
+                );
+            }
+        }
+        let parent_info = unfiltered_grouped
+            .iter()
+            .find(|g| g.subagents.iter().any(|s| s.conversation_id == cid))
+            .map(|g| (g.conversation_id.clone(), g.title.clone()));
+        if let Some((pid, ptitle)) = parent_info {
+            obj.insert("parent_conversation_id".to_string(), json!(pid));
+            obj.insert("parent_title".to_string(), json!(ptitle));
+        }
+    }
+
     let context_report = build_skills_and_tools_report(None, live_context, kpi.turns);
 
     let new_rev = hash_steps_revision(&curr_steps);
@@ -368,6 +459,8 @@ pub fn build_dashboard_snapshot(
         "hourlyMatrix": hourly_matrix,
         "models": models,
         "sessions": sessions,
+        "groupedSessions": grouped_sessions,
+        "projects": projects,
         "subagentNodeCount": subagent_node_count,
         "accountForecasts": account_forecasts,
         "bestAccounts": best_accounts,
