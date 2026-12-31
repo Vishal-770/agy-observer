@@ -21,7 +21,7 @@ use crate::snapshot::{SnapshotParams, build_dashboard_snapshot, refresh_store_an
 
 pub const MAX_ACTIVE_CONNECTIONS: usize = 32;
 pub const MAX_REQUEST_BYTES: usize = 512 * 1024;
-const EMBEDDED_UI_HTML: &str = include_str!("../../../web/observer.html");
+const EMBEDDED_UI_HTML: &str = include_str!("assets/observer.html");
 
 #[derive(Debug, Clone)]
 pub struct SidecarConfig {
@@ -62,7 +62,7 @@ impl SidecarConfig {
     }
 }
 
-/// Loads `web/observer.html`, allowing live iteration via `AGY_OBSERVER_APP_HTML`.
+/// Loads `crates/agy-sidecar/src/assets/observer.html`, allowing live iteration via `AGY_OBSERVER_APP_HTML`.
 pub fn load_ui_html() -> String {
     if let Some(path) = std::env::var_os("AGY_OBSERVER_APP_HTML")
         && let Ok(text) = std::fs::read_to_string(path)

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="agy-mark" x1="28" y1="98" x2="98" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f4f4f5"/>
+      <stop offset="60%" stop-color="#e4e4e7"/>
+      <stop offset="100%" stop-color="#a1a1aa"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Neutral dark rounded badge -->
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#111113" stroke="#2e2e32" stroke-width="2"/>
+
+  <!-- Upper-left outer ring arc -->
+  <path d="M 33.5 76.8 A 33 33 0 0 1 86.2 38.4"
+        stroke="url(#agy-mark)"
+        stroke-width="11"
+        stroke-linecap="butt"
+        fill="none"/>
+
+  <!-- Lower-right outer ring arc -->
+  <path d="M 94.2 50.6 A 33 33 0 0 1 45.6 91.4"
+        stroke="url(#agy-mark)"
+        stroke-width="11"
+        stroke-linecap="butt"
+        fill="none"/>
+
+  <!-- Rising pulse trendline connecting bottom-left node to upper-right arc -->
+  <path d="M 37.5 89.5 L 61 61 L 75 75 L 95 49"
+        stroke="url(#agy-mark)"
+        stroke-width="8.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        fill="none"/>
+
+  <!-- Bottom-left anchor node -->
+  <circle cx="37.5" cy="89.5" r="8" fill="#f4f4f5"/>
+</svg>

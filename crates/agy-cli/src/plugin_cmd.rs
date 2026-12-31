@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use agy_core::atomic_write_bytes;
 use anyhow::{Context, Result};
 
-const PLUGIN_JSON: &str = include_str!("../../../plugin/plugin.json");
-const MCP_CONFIG_JSON: &str = include_str!("../../../plugin/mcp_config.json");
-const SIDECAR_JSON: &str = include_str!("../../../plugin/sidecars/observer/sidecar.json");
-const LOGO_SVG: &str = include_str!("../../../plugin/assets/logo.svg");
+const PLUGIN_JSON: &str = include_str!("plugin_assets/plugin.json");
+const MCP_CONFIG_JSON: &str = include_str!("plugin_assets/mcp_config.json");
+const SIDECAR_JSON: &str = include_str!("plugin_assets/sidecar.json");
+const LOGO_SVG: &str = include_str!("plugin_assets/logo.svg");
 
 fn default_plugin_dir() -> PathBuf {
     let home = std::env::var_os("HOME")
@@ -207,5 +207,27 @@ mod tests {
         run_install_plugin(Some(&target), true).expect("uninstall");
         assert!(!target.join("plugin.json").exists());
         assert!(!target.join("bin").join(bin_filename()).exists());
+    }
+
+    #[test]
+    fn embedded_plugin_assets_match_root_plugin_dir() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugin");
+        if !root.is_dir() {
+            // Running outside the workspace (e.g. from crates.io tarball).
+            return;
+        }
+        let pairs = [
+            ("plugin.json", PLUGIN_JSON),
+            ("mcp_config.json", MCP_CONFIG_JSON),
+            ("sidecars/observer/sidecar.json", SIDECAR_JSON),
+            ("assets/logo.svg", LOGO_SVG),
+        ];
+        for (rel, embedded) in pairs {
+            let repo_txt = std::fs::read_to_string(root.join(rel)).expect("read repo plugin asset");
+            assert_eq!(
+                embedded, repo_txt,
+                "crates/agy-cli/src/plugin_assets drifted from plugin/{rel}"
+            );
+        }
     }
 }
