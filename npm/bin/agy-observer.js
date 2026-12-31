@@ -39,9 +39,13 @@ async function downloadVerified(asset, destPath) {
   const sumsText = await sumRes.text();
   const sumLine = sumsText
     .split(/\r?\n/)
-    .find((line) => line.trim().endsWith(` ${asset}`) || line.trim().endsWith(` *${asset}`));
+    .map((line) => line.trim().split(/\s+/))
+    .find((parts) => parts.length >= 2 && parts[1].replace(/^\*/, '') === asset);
   if (!sumLine) throw new Error(`checksum for ${asset} not found in SHA256SUMS.txt`);
-  const expected = sumLine.trim().split(/\s+/)[0].toLowerCase();
+  const expected = sumLine[0].toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(expected)) {
+    throw new Error(`invalid SHA-256 entry for ${asset} in SHA256SUMS.txt`);
+  }
 
   const buf = Buffer.from(await binRes.arrayBuffer());
   const actual = crypto.createHash('sha256').update(buf).digest('hex').toLowerCase();
@@ -50,9 +54,15 @@ async function downloadVerified(asset, destPath) {
   }
 
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  const tmpPath = `${destPath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmpPath, buf, { mode: 0o755 });
-  fs.renameSync(tmpPath, destPath);
+  const tmpPath = `${destPath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, buf, { mode: 0o755 });
+    if (process.platform !== 'win32') fs.chmodSync(tmpPath, 0o755);
+    fs.renameSync(tmpPath, destPath);
+  } catch (err) {
+    try { fs.unlinkSync(tmpPath); } catch (_) {}
+    throw err;
+  }
 }
 
 async function main() {

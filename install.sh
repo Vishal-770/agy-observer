@@ -28,11 +28,11 @@ else
 fi
 
 TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
+trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
 
 echo "Downloading ${ASSET}..."
-curl -fsSL "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
-curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
+curl --proto '=https' --tlsv1.2 -fsSL "${BASE_URL}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
+curl --proto '=https' --tlsv1.2 -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 
 EXPECTED="$(awk -v f="${ASSET}" '$2 == f || $2 == "*" f { print $1; exit }' "${TMP_DIR}/SHA256SUMS.txt")"
 if [ -z "$EXPECTED" ]; then
@@ -56,7 +56,10 @@ fi
 
 mkdir -p "$INSTALL_DIR"
 chmod +x "${TMP_DIR}/${ASSET}"
-mv "${TMP_DIR}/${ASSET}" "${INSTALL_DIR}/agy-observer"
+STAGE="${INSTALL_DIR}/.agy-observer.$$.tmp"
+cp "${TMP_DIR}/${ASSET}" "$STAGE"
+chmod +x "$STAGE"
+mv -f "$STAGE" "${INSTALL_DIR}/agy-observer"
 
 echo "Installed agy-observer to ${INSTALL_DIR}/agy-observer"
 "${INSTALL_DIR}/agy-observer" install-plugin

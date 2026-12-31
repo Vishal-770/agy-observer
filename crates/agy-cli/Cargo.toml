@@ -10,7 +10,8 @@ keywords = ["antigravity", "mcp", "token-usage", "analytics", "sqlite"]
 categories = ["command-line-utilities", "development-tools"]
 
 [package.metadata.binstall]
-pkg-url = "{ repo }/releases/download/v{ version }/agy-observer-{ target-family-os }-{ target-arch }{ binary-ext }"
+pkg-url = "{ repo }/releases/download/v{ version }/agy-observer-{ os-name }-{ target-arch }{ binary-ext }"
+pkg-fmt = "bin"
 
 [package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
 pkg-url = "{ repo }/releases/download/v{ version }/agy-observer-linux-x86_64"

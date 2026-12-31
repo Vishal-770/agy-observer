@@ -1,9 +1,13 @@
 $ErrorActionPreference = "Stop"
 
+# Ensure TLS 1.2 on Windows PowerShell 5.1.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
 $Repo = "Vishal-770/agy-observer"
 $Asset = "agy-observer-windows-x86_64.exe"
 $Version = if ($env:AGY_OBSERVER_VERSION) { $env:AGY_OBSERVER_VERSION } else { "latest" }
 $InstallDir = if ($env:AGY_OBSERVER_INSTALL_DIR) { $env:AGY_OBSERVER_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "agy-observer\bin" }
+$InstallDirNorm = $InstallDir.TrimEnd('\', '/')
 
 if ($Version -eq "latest") {
     $BaseUrl = "https://github.com/$Repo/releases/latest/download"
@@ -12,9 +16,9 @@ if ($Version -eq "latest") {
 }
 
 $TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("agy-observer-" + [System.Guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $TmpDir -Force | Out-Null
 
 try {
+    New-Item -ItemType Directory -Path $TmpDir -Force | Out-Null
     $BinTmp = Join-Path $TmpDir $Asset
     $SumsTmp = Join-Path $TmpDir "SHA256SUMS.txt"
 
@@ -36,18 +40,27 @@ try {
     $Target = Join-Path $InstallDir "agy-observer.exe"
     Move-Item -Path $BinTmp -Destination $Target -Force
 
-    # Add install directory to the current user's PATH (no admin required).
-    $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    $Entries = if ($UserPath) { $UserPath -split ";" | Where-Object { $_ -ne "" } } else { @() }
-    if ($Entries -notcontains $InstallDir) {
-        $NewPath = (@($Entries) + $InstallDir) -join ";"
-        [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
-        $env:Path = "$env:Path;$InstallDir"
-        Write-Host "Added $InstallDir to your user PATH."
+    # Add install directory to the current user's PATH while preserving REG_EXPAND_SZ entries.
+    $EnvKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
+    try {
+        $RawUserPath = $EnvKey.GetValue("Path", "", [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $Entries = if ($RawUserPath) { $RawUserPath -split ";" | Where-Object { $_ -ne "" } } else { @() }
+        $AlreadyPresent = $Entries | Where-Object { $_.TrimEnd('\', '/') -ieq $InstallDirNorm }
+        if (-not $AlreadyPresent) {
+            $NewPath = (@($Entries) + $InstallDir) -join ";"
+            $EnvKey.SetValue("Path", $NewPath, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+            $env:Path = "$env:Path;$InstallDir"
+            Write-Host "Added $InstallDir to your user PATH."
+        }
+    } finally {
+        if ($EnvKey) { $EnvKey.Close() }
     }
 
     Write-Host "Installed agy-observer to $Target"
     & $Target install-plugin
+    if ($LASTEXITCODE -ne 0) {
+        throw "agy-observer install-plugin failed with exit code $LASTEXITCODE"
+    }
 
     Write-Host ""
     Write-Host "Done! Open Antigravity -> Plugins / Customizations and enable AGY Observer."

@@ -64,7 +64,7 @@ jobs:
       - name: Generate SHA-256 checksums
         run: |
           cd artifacts
-          sha256sum * > SHA256SUMS.txt
+          sha256sum agy-observer-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
@@ -86,9 +86,16 @@ jobs:
         working-directory: npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
         run: |
           if [ -z "$NODE_AUTH_TOKEN" ]; then
             echo "NPM_TOKEN not configured; skipping npm publish."
             exit 0
+          fi
+          PKG_VER="$(node -p "require('./package.json').version")"
+          TAG_VER="${TAG_NAME#v}"
+          if [ "$PKG_VER" != "$TAG_VER" ]; then
+            echo "ERROR: npm/package.json version ($PKG_VER) does not match tag ($TAG_VER)"
+            exit 1
           fi
           npm publish --access public
