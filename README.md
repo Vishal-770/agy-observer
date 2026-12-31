@@ -46,12 +46,12 @@ curl -fsSL https://raw.githubusercontent.com/Vishal-770/agy-observer/main/instal
 irm https://raw.githubusercontent.com/Vishal-770/agy-observer/main/install.ps1 | iex
 ```
 
-**npm** *(Windows, macOS & Linux)*
+**npm** *(Windows, macOS & Linux — installs the `agy-observer` command)*
 ```bash
-npm i -g agy-observer
+npm i -g @agy-observer/cli
 agy-observer install-plugin
 ```
-Or one-shot without installing globally: `npx agy-observer install-plugin`
+Or one-shot without installing globally: `npx @agy-observer/cli install-plugin`
 
 **Cargo** *(crates.io — or `cargo binstall agy-observer` for prebuilt binary)*
 ```bash
