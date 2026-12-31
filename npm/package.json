@@ -1,6 +1,6 @@
 {
   "name": "@agy-observer/cli",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Antigravity plugin for local-first token usage, heatmaps, session & context analytics, and live quota forecasting.",
   "license": "MIT",
   "repository": {
