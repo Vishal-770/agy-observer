@@ -3,6 +3,8 @@ name = "agy-proto"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Zero-alloc protobuf wire decoder and Connect frame codec for AGY Observer."
 
 [lints]
 workspace = true

@@ -1,0 +1,37 @@
+{
+  "name": "@agy-observer/cli",
+  "version": "0.2.3",
+  "description": "Antigravity plugin for local-first token usage, heatmaps, session & context analytics, and live quota forecasting.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Vishal-770/agy-observer.git"
+  },
+  "homepage": "https://github.com/Vishal-770/agy-observer#readme",
+  "bugs": {
+    "url": "https://github.com/Vishal-770/agy-observer/issues"
+  },
+  "bin": {
+    "agy-observer": "bin/agy-observer.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin/agy-observer.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "antigravity",
+    "antigravity-plugin",
+    "mcp",
+    "mcp-app",
+    "token-usage",
+    "usage-analytics",
+    "quota-monitor",
+    "heatmap"
+  ]
+}

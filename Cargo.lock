@@ -6,7 +6,7 @@ version = 4
 name = "agy-analytics"
 version = "0.2.3"
 dependencies = [
- "agy-core",
+ "agy-observer-core",
  "agy-store",
  "anyhow",
  "chrono",
@@ -16,13 +16,43 @@ dependencies = [
 ]
 
 [[package]]
-name = "agy-cli"
+name = "agy-collect"
+version = "0.2.3"
+dependencies = [
+ "agy-observer-core",
+ "agy-proto",
+ "agy-store",
+ "anyhow",
+ "chrono",
+ "percent-encoding",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "agy-mcp"
+version = "0.2.3"
+dependencies = [
+ "agy-analytics",
+ "agy-observer-core",
+ "agy-sidecar",
+ "agy-store",
+ "anyhow",
+ "chrono",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "agy-observer"
 version = "0.2.3"
 dependencies = [
  "agy-analytics",
  "agy-collect",
- "agy-core",
  "agy-mcp",
+ "agy-observer-core",
  "agy-rpc",
  "agy-sidecar",
  "agy-store",
@@ -37,41 +67,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "agy-collect"
-version = "0.2.3"
-dependencies = [
- "agy-core",
- "agy-proto",
- "agy-store",
- "anyhow",
- "chrono",
- "percent-encoding",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "agy-core"
+name = "agy-observer-core"
 version = "0.2.3"
 dependencies = [
  "chrono",
  "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "agy-mcp"
-version = "0.2.3"
-dependencies = [
- "agy-analytics",
- "agy-core",
- "agy-sidecar",
- "agy-store",
- "anyhow",
- "chrono",
  "serde_json",
  "tempfile",
 ]
@@ -88,7 +88,7 @@ dependencies = [
 name = "agy-rpc"
 version = "0.2.3"
 dependencies = [
- "agy-core",
+ "agy-observer-core",
  "anyhow",
  "chrono",
  "reqwest",
@@ -103,7 +103,7 @@ version = "0.2.3"
 dependencies = [
  "agy-analytics",
  "agy-collect",
- "agy-core",
+ "agy-observer-core",
  "agy-rpc",
  "agy-store",
  "anyhow",
@@ -118,7 +118,7 @@ dependencies = [
 name = "agy-store"
 version = "0.2.3"
 dependencies = [
- "agy-core",
+ "agy-observer-core",
  "anyhow",
  "rusqlite",
  "serde_json",

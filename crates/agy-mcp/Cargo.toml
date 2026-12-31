@@ -3,6 +3,8 @@ name = "agy-mcp"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Stdio MCP server and SEP-1865 MCP App for AGY Observer."
 
 [lints]
 workspace = true

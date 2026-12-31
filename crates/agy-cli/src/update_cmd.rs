@@ -137,7 +137,7 @@ fn platform_asset_name() -> Result<&'static str> {
         ("macos", "aarch64") => Ok("agy-observer-macos-arm64"),
         ("windows", "x86_64") => Ok("agy-observer-windows-x86_64.exe"),
         (os, arch) => bail!(
-            "No prebuilt release binary for {os}/{arch}; build from source with `cargo build --release -p agy-cli`"
+            "No prebuilt release binary for {os}/{arch}; build from source with `cargo build --release -p agy-observer`"
         ),
     }
 }

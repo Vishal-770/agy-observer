@@ -34,30 +34,32 @@
 
 ## Install
 
-### 1. Download the plugin binary
+### Quick install (recommended)
 
-Grab the latest release for your OS from [GitHub Releases](https://github.com/Vishal-770/agy-observer/releases):
-
-| Platform | Asset |
-| :--- | :--- |
-| **Linux** (`x86_64`) | `agy-observer-linux-x86_64` |
-| **macOS** (`arm64`) | `agy-observer-macos-arm64` |
-| **Windows** (`x86_64`) | `agy-observer-windows-x86_64.exe` |
-
-**Linux / macOS**
+**macOS / Linux**
 ```bash
-chmod +x agy-observer-linux-x86_64
-mv agy-observer-linux-x86_64 ~/.local/bin/agy-observer
+curl -fsSL https://raw.githubusercontent.com/Vishal-770/agy-observer/main/install.sh | sh
 ```
 
 **Windows (PowerShell)**
-Rename `agy-observer-windows-x86_64.exe` to `agy-observer.exe` and move it into a folder on your `PATH`.
+```powershell
+irm https://raw.githubusercontent.com/Vishal-770/agy-observer/main/install.ps1 | iex
+```
 
-### 2. Install & enable in Antigravity
-
+**npm** *(Windows, macOS & Linux — installs the `agy-observer` command)*
 ```bash
+npm i -g @agy-observer/cli
 agy-observer install-plugin
 ```
+Or one-shot without installing globally: `npx @agy-observer/cli install-plugin`
+
+**Cargo** *(crates.io — or `cargo binstall agy-observer` for prebuilt binary)*
+```bash
+cargo install agy-observer
+agy-observer install-plugin
+```
+
+All installers download or build `agy-observer`, verify its **SHA-256** checksum (for prebuilt downloads), and set up the plugin with `agy-observer install-plugin`.
 
 Open **Plugins / Customizations** in Antigravity and enable **AGY Observer** (restart Antigravity if it does not appear immediately).
 
@@ -65,7 +67,18 @@ Open **Plugins / Customizations** in Antigravity and enable **AGY Observer** (re
 - **Antigravity IDE:** Runs as a SEP-1865 MCP App (`ui://observer/app.html`).
 - **Uninstall** *(keeps your local database safe)*: `agy-observer install-plugin --uninstall`
 
-*(Optional: verify downloaded binaries with `sha256sum -c SHA256SUMS.txt --ignore-missing`.)*
+<details>
+<summary><b>Manual download (GitHub Releases)</b></summary>
+
+| Platform | Asset |
+| :--- | :--- |
+| **Linux** (`x86_64`) | `agy-observer-linux-x86_64` |
+| **macOS** (`arm64`) | `agy-observer-macos-arm64` |
+| **Windows** (`x86_64`) | `agy-observer-windows-x86_64.exe` |
+
+Download from [GitHub Releases](https://github.com/Vishal-770/agy-observer/releases), verify with `sha256sum -c SHA256SUMS.txt --ignore-missing`, and run `agy-observer install-plugin`.
+
+</details>
 
 ---
 

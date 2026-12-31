@@ -3,6 +3,8 @@ name = "agy-analytics"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Heatmaps, KPIs, project/subagent rollups, TPS, tips, and quota forecasting for AGY Observer."
 
 [lints]
 workspace = true

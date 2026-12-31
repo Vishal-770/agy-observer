@@ -1,8 +1,29 @@
 [package]
-name = "agy-cli"
+name = "agy-observer"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+description = "Antigravity plugin for local-first token usage, heatmaps, session & context analytics, and live quota forecasting."
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["antigravity", "mcp", "token-usage", "analytics", "sqlite"]
+categories = ["command-line-utilities", "development-tools"]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/agy-observer-{ os-name }-{ target-arch }{ binary-ext }"
+pkg-fmt = "bin"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/agy-observer-linux-x86_64"
+pkg-fmt = "bin"
+
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/agy-observer-macos-arm64"
+pkg-fmt = "bin"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/agy-observer-windows-x86_64.exe"
+pkg-fmt = "bin"
 
 [[bin]]
 name = "agy-observer"

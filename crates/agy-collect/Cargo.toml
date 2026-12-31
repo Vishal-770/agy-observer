@@ -3,6 +3,8 @@ name = "agy-collect"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Read-only Antigravity client discovery, SQLite reader, and transcript parser for AGY Observer."
 
 [lints]
 workspace = true

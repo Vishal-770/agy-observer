@@ -3,6 +3,8 @@ name = "agy-store"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "SQLite storage layer (WAL, rollups, FTS5) for AGY Observer."
 
 [lints]
 workspace = true

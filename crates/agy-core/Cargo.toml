@@ -1,8 +1,10 @@
 [package]
-name = "agy-core"
+name = "agy-observer-core"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Core domain types, model normalizer, pricing, redactor, and atomic I/O for AGY Observer."
 
 [lints]
 workspace = true
