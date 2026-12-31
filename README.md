@@ -46,18 +46,20 @@ curl -fsSL https://raw.githubusercontent.com/Vishal-770/agy-observer/main/instal
 irm https://raw.githubusercontent.com/Vishal-770/agy-observer/main/install.ps1 | iex
 ```
 
-**npm** *(zero-dependency launcher — works on Windows, macOS & Linux)*
+**npm** *(Windows, macOS & Linux)*
 ```bash
-npx agy-observer install-plugin
+npm i -g agy-observer
+agy-observer install-plugin
 ```
+Or one-shot without installing globally: `npx agy-observer install-plugin`
 
-**Cargo (`cargo-binstall`)** *(prebuilt binary, ~2s)*
+**Cargo** *(crates.io — or `cargo binstall agy-observer` for prebuilt binary)*
 ```bash
-cargo binstall --git https://github.com/Vishal-770/agy-observer agy-cli
+cargo install agy-observer
 agy-observer install-plugin
 ```
 
-All installers download the matching release binary, verify its **SHA-256** checksum against `SHA256SUMS.txt`, and run `agy-observer install-plugin` automatically.
+All installers download or build `agy-observer`, verify its **SHA-256** checksum (for prebuilt downloads), and set up the plugin with `agy-observer install-plugin`.
 
 Open **Plugins / Customizations** in Antigravity and enable **AGY Observer** (restart Antigravity if it does not appear immediately).
 

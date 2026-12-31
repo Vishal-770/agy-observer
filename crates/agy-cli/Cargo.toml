@@ -1,5 +1,5 @@
 [package]
-name = "agy-cli"
+name = "agy-observer"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

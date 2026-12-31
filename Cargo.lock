@@ -16,27 +16,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "agy-cli"
-version = "0.2.3"
-dependencies = [
- "agy-analytics",
- "agy-collect",
- "agy-core",
- "agy-mcp",
- "agy-rpc",
- "agy-sidecar",
- "agy-store",
- "anyhow",
- "chrono",
- "clap",
- "crossterm",
- "ratatui",
- "reqwest",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "agy-collect"
 version = "0.2.3"
 dependencies = [
@@ -72,6 +51,27 @@ dependencies = [
  "agy-store",
  "anyhow",
  "chrono",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "agy-observer"
+version = "0.2.3"
+dependencies = [
+ "agy-analytics",
+ "agy-collect",
+ "agy-core",
+ "agy-mcp",
+ "agy-rpc",
+ "agy-sidecar",
+ "agy-store",
+ "anyhow",
+ "chrono",
+ "clap",
+ "crossterm",
+ "ratatui",
+ "reqwest",
  "serde_json",
  "tempfile",
 ]

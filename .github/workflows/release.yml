@@ -33,7 +33,7 @@ jobs:
       - name: Build agy-observer release binary
         shell: bash
         run: |
-          cargo build --release --locked -p agy-cli
+          cargo build --release --locked -p agy-observer
           mkdir -p dist
           if [ -f target/release/agy-observer ]; then
             cp target/release/agy-observer "dist/agy-observer-${{ matrix.target_label }}"
@@ -124,7 +124,7 @@ jobs:
             echo "ERROR: Cargo.toml workspace version ($WS_VER) does not match tag ($TAG_VER)"
             exit 1
           fi
-          for crate in agy-core agy-proto agy-store agy-rpc agy-collect agy-analytics agy-sidecar agy-mcp agy-cli; do
+          for crate in agy-core agy-proto agy-store agy-rpc agy-collect agy-analytics agy-sidecar agy-mcp agy-observer; do
             echo "Publishing ${crate} v${TAG_VER}..."
             if ! out="$(cargo publish --locked -p "$crate" 2>&1)"; then
               if echo "$out" | grep -q "already exists on crates.io index"; then
