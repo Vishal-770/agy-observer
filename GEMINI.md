@@ -47,5 +47,5 @@ After opening or pushing to a PR:
 - **Theme-synced, anti-slop UI:** bind `web/observer.html` to Antigravity `--color-*` host tokens with neutral `Canvas`/`CanvasText` fallbacks. No neon gradients, emoji labels, or inline layout clutter. Always use `--line` (never undefined `--border`).
 
 ## 5. Release Hygiene
-- Keep `Cargo.toml`, `Cargo.lock`, and `plugin/plugin.json` at the exact same version before tagging `v*` (otherwise `agy-observer update` loops).
+- Keep `Cargo.toml`, `Cargo.lock`, `plugin/plugin.json`, and `npm/package.json` at the exact same version before tagging `v*` (otherwise `agy-observer update` loops).
 - Keep the README focused strictly on the **Antigravity plugin** and `agy-observer update`; note standalone surfaces (TUI, desktop app, extra CLI integrations) as in progress.
